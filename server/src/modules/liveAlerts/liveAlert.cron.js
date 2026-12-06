@@ -5,6 +5,7 @@ const { resolveOfficialGovtPortal, isDisallowedThirdPartyDomain } = require('../
 const { extractDateFromSlugOrText, parseFlexibleDate } = require('../../shared/utils/dateExtractor');
 const { calculateIndexingPriority } = require('../seo/seoAutomation.hook');
 const { sanitizeAndDeduplicateTitle } = require('../../shared/utils/titleSanitizer');
+const { sanitizeJobSlug } = require('../../shared/utils/jobSeoOptimizer');
 
 const USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -991,7 +992,7 @@ async function scrapeStateHubFeeds() {
           const boardName = rawBoard.replace(/\s+/g, ' ').trim() || `${target.state} Board`;
           const postName = rawPostName.replace(/\s+/g, ' ').trim();
 
-          const cleanTitle = sanitizeAndDeduplicateTitle(`${boardName} ${postName}`, { appendRecruitment: true, year: '2026' });
+          const cleanTitle = sanitizeAndDeduplicateTitle(`${boardName} ${postName}`, { appendRecruitment: true, year: '2026', maxLen: 85 });
 
           // Parse Dates
           const parsedDate = parseIndianDate(postDateStr) || new Date();
@@ -1410,12 +1411,14 @@ async function scrapeFeeds() {
         const board = extractBoardName(text);
         const safeGovtUrl = resolveOfficialGovtPortal(text, board, href);
 
+        const cleanPdfTitle = sanitizeAndDeduplicateTitle(text, { maxLen: 85 }) || text;
+        const pdfSlug = sanitizeJobSlug(cleanPdfTitle, board);
         await LiveAlert.updateOne(
           { sourceUrl: href },
           {
             $set: {
-              title: text,
-              boardName: extractBoardName(text),
+              title: cleanPdfTitle,
+              boardName: board,
               lastDate: 'Check PDF Notice',
               postDate: dateInfo.postDate,
               parsedPostDate: dateInfo.parsedDate,
@@ -1428,10 +1431,11 @@ async function scrapeFeeds() {
               detailsText: 'Direct PDF notification link',
               isGlobal: false,
               isIndexable: true,
-              indexingPriority: calculateIndexingPriority(text, board, 'PDF Notice')
+              indexingPriority: calculateIndexingPriority(cleanPdfTitle, board, 'PDF Notice')
             },
             $setOnInsert: {
-              status: 'active'
+              status: 'active',
+              ...(pdfSlug ? { slug: pdfSlug } : {})
             }
           },
           { upsert: true }
@@ -1487,7 +1491,7 @@ async function scrapeFeeds() {
         : resolveOfficialGovtPortal(title, boardName, safeGovtFallback);
 
       // Final text sanitization — strip any remaining competitor mentions and deduplicate title
-      const cleanTitle = sanitizeAndDeduplicateTitle(stripSarkariResultMentionsAndLinks(title));
+      const cleanTitle = sanitizeAndDeduplicateTitle(stripSarkariResultMentionsAndLinks(title), { maxLen: 85 });
       finalDetailsText = stripSarkariResultMentionsAndLinks(finalDetailsText);
 
       const detectedCat = detectCategory(title, href);
@@ -1527,7 +1531,8 @@ async function scrapeFeeds() {
       }
       const computedStatus = 'active';
 
-      // Save or update to DB
+      // Save or update to DB (ONLY assign slug on insert so existing URLs NEVER change)
+      const generatedInsertSlug = sanitizeJobSlug(cleanTitle, boardName);
       await LiveAlert.updateOne(
         { sourceUrl: href },
         {
@@ -1548,7 +1553,8 @@ async function scrapeFeeds() {
             isIndexable: true,
             indexingPriority: calculateIndexingPriority(cleanTitle, boardName, finalCategory),
             status: computedStatus
-          }
+          },
+          ...(generatedInsertSlug ? { $setOnInsert: { slug: generatedInsertSlug } } : {})
         },
         { upsert: true }
       );

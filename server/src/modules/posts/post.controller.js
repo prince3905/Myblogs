@@ -679,16 +679,29 @@ function isValidSitemapUrl(urlStr) {
   return true;
 }
 
-function formatSitemapEntry(loc, lastmod, changefreq = 'daily', priority = '0.8') {
+const SITEMAP_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedMainSitemap = { xml: '', expiresAt: 0 };
+let cachedWebStoriesSitemap = { xml: '', expiresAt: 0 };
+
+function formatSitemapEntry(loc, lastmod, changefreq = 'daily', priority = '0.8', seenUrls = null) {
   if (!isValidSitemapUrl(loc)) return '';
+  if (seenUrls) {
+    if (seenUrls.has(loc)) return '';
+    seenUrls.add(loc);
+  }
   return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
 }
 
 async function sitemap(req, res) {
   try {
-    // Prevent CDN and browser caching of sitemap XML to ensure updates show immediately
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    // Serve cached sitemap within 5 minutes so Googlebot never hits timeouts
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    if (cachedMainSitemap.xml && Date.now() < cachedMainSitemap.expiresAt) {
+      res.type('application/xml');
+      return res.send(cachedMainSitemap.xml);
+    }
 
+    const seenUrls = new Set();
     const { normalizeCanonicalUrl } = require('../../shared/utils/urlUtils');
     const homeMod = new Date().toISOString();
 
@@ -715,9 +728,9 @@ async function sitemap(req, res) {
     const staticPages = [
       ...baseStaticPages.map(p => {
         const priority = p.includes('sarkari') || p.includes('global-jobs') ? '0.9' : '0.8';
-        return formatSitemapEntry(normalizeCanonicalUrl(p), homeMod, 'daily', priority);
+        return formatSitemapEntry(normalizeCanonicalUrl(p), homeMod, 'daily', priority, seenUrls);
       }),
-      ...countryHubs.map(c => formatSitemapEntry(normalizeCanonicalUrl(`/global-jobs/${c}`), homeMod, 'daily', '0.9'))
+      ...countryHubs.map(c => formatSitemapEntry(normalizeCanonicalUrl(`/global-jobs/${c}`), homeMod, 'daily', '0.9', seenUrls))
     ].join('');
 
     let urls = '';
@@ -764,7 +777,7 @@ async function sitemap(req, res) {
             const priorityTag = priorityTagMap[prio] || '0.8';
             const canonical = normalizeCanonicalUrl(post.canonicalUrl || postUrl(post));
             const lastmod = post.updatedAt ? new Date(post.updatedAt).toISOString() : (post.publishedAt ? new Date(post.publishedAt).toISOString() : new Date().toISOString());
-            return formatSitemapEntry(canonical, lastmod, 'weekly', priorityTag);
+            return formatSitemapEntry(canonical, lastmod, 'weekly', priorityTag, seenUrls);
           })
           .join('');
       } catch (postErr) {
@@ -780,7 +793,7 @@ async function sitemap(req, res) {
         categoryUrls = categories
           .filter(Boolean)
           .map((cat) => {
-            return formatSitemapEntry(normalizeCanonicalUrl(`/category/${catUrlSlug(cat)}`), homeMod, 'daily', '0.7');
+            return formatSitemapEntry(normalizeCanonicalUrl(`/category/${catUrlSlug(cat)}`), homeMod, 'daily', '0.7', seenUrls);
           })
           .join('');
       } catch (catErr) {
@@ -801,7 +814,7 @@ async function sitemap(req, res) {
           .filter(s => s.slug)
           .map((story) => {
             const lastmod = story.updatedAt ? new Date(story.updatedAt).toISOString() : new Date().toISOString();
-            return formatSitemapEntry(normalizeCanonicalUrl(`/web-stories/${story.slug}`), lastmod, 'weekly', '0.8');
+            return formatSitemapEntry(normalizeCanonicalUrl(`/web-stories/${story.slug}`), lastmod, 'weekly', '0.8', seenUrls);
           })
           .join('');
       } catch (storyErr) {
@@ -819,6 +832,8 @@ async function sitemap(req, res) {
           title: { $exists: true, $ne: '' }
         })
           .select('_id slug title boardName category state updatedAt parsedPostDate createdAt indexingPriority')
+          .sort({ parsedPostDate: -1, createdAt: -1 })
+          .limit(1500)
           .lean();
 
         liveAlerts.sort((a, b) => {
@@ -842,7 +857,7 @@ async function sitemap(req, res) {
             const prio = a.indexingPriority || calculateIndexingPriority(a.title, a.boardName, a.category);
             const priorityTag = priorityTagMap[prio] || '0.8';
             const lastmod = a.updatedAt ? new Date(a.updatedAt).toISOString() : (a.parsedPostDate ? new Date(a.parsedPostDate).toISOString() : new Date(a.createdAt).toISOString());
-            return formatSitemapEntry(`https://www.digitalhomeblog.in/india/sarkari-jobs/${cleanSlug}`, lastmod, 'daily', priorityTag);
+            return formatSitemapEntry(`https://www.digitalhomeblog.in/india/sarkari-jobs/${cleanSlug}`, lastmod, 'daily', priorityTag, seenUrls);
           })
           .filter(Boolean)
           .join('');
@@ -868,12 +883,12 @@ async function sitemap(req, res) {
           .limit(100)
           .lean();
 
-        caUrls = formatSitemapEntry('https://www.digitalhomeblog.in/current-affairs', homeMod, 'daily', '0.95');
+        caUrls = formatSitemapEntry('https://www.digitalhomeblog.in/current-affairs', homeMod, 'daily', '0.95', seenUrls);
         caUrls += caPosts
           .filter(c => c.slug && !/^[0-9a-fA-F]{24}$/.test(c.slug))
           .map((ca) => {
             const lastmod = ca.updatedAt ? new Date(ca.updatedAt).toISOString() : (ca.publishDate ? new Date(ca.publishDate).toISOString() : new Date().toISOString());
-            return formatSitemapEntry(normalizeCanonicalUrl(`/current-affairs/${ca.slug}`), lastmod, 'daily', '0.9');
+            return formatSitemapEntry(normalizeCanonicalUrl(`/current-affairs/${ca.slug}`), lastmod, 'daily', '0.9', seenUrls);
           })
           .join('');
       } catch (caErr) {
@@ -901,7 +916,7 @@ async function sitemap(req, res) {
           .map((j) => {
             const ref = j.officialReferenceId || j._id;
             const lastmod = j.updatedAt ? new Date(j.updatedAt).toISOString() : new Date(j.createdAt).toISOString();
-            return formatSitemapEntry(`https://www.digitalhomeblog.in/global-jobs/view/${encodeURIComponent(ref)}`, lastmod, 'weekly', '0.9');
+            return formatSitemapEntry(`https://www.digitalhomeblog.in/global-jobs/view/${encodeURIComponent(ref)}`, lastmod, 'weekly', '0.9', seenUrls);
           })
           .join('');
       } catch (jobErr) {
@@ -909,10 +924,13 @@ async function sitemap(req, res) {
       }
     }
 
-    const homeEntry = formatSitemapEntry('https://www.digitalhomeblog.in', homeMod, 'hourly', '1.0');
-    const blogEntry = formatSitemapEntry('https://www.digitalhomeblog.in/blog', homeMod, 'daily', '0.9');
+    const homeEntry = formatSitemapEntry('https://www.digitalhomeblog.in', homeMod, 'hourly', '1.0', seenUrls);
+    const blogEntry = formatSitemapEntry('https://www.digitalhomeblog.in/blog', homeMod, 'daily', '0.9', seenUrls);
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${homeEntry}${blogEntry}${staticPages}${categoryUrls}${urls}${liveAlertUrls}${caUrls}${storyUrls}${globalJobUrls}</urlset>`;
+    if (isDbConnected) {
+      cachedMainSitemap = { xml, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
+    }
     res.type('application/xml');
     return res.send(xml);
   } catch (err) {
@@ -959,7 +977,14 @@ Sitemap: https://www.digitalhomeblog.in/web-stories-sitemap.xml
 
 async function webStoriesSitemap(req, res) {
   try {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    if (cachedWebStoriesSitemap.xml && Date.now() < cachedWebStoriesSitemap.expiresAt) {
+      res.type('application/xml');
+      return res.send(cachedWebStoriesSitemap.xml);
+    }
+
     let storyUrls = '';
+    const seenStories = new Set();
     const WebStory = mongoose.models.WebStory || mongoose.model('WebStory');
     const stories = await WebStory.find({
       status: 'published',
@@ -972,14 +997,19 @@ async function webStoriesSitemap(req, res) {
     storyUrls = stories
       .filter(s => s.slug && typeof s.slug === 'string' && s.slug.trim())
       .map(story => {
+        const cleanSlug = story.slug.trim();
+        if (seenStories.has(cleanSlug)) return '';
+        seenStories.add(cleanSlug);
         const lastmod = story.updatedAt
           ? new Date(story.updatedAt).toISOString()
           : (story.createdAt ? new Date(story.createdAt).toISOString() : new Date().toISOString());
-        return `<url><loc>https://www.digitalhomeblog.in/web-stories/${story.slug.trim()}</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`;
+        return `<url><loc>https://www.digitalhomeblog.in/web-stories/${cleanSlug}</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`;
       })
+      .filter(Boolean)
       .join('');
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${storyUrls}</urlset>`;
+    cachedWebStoriesSitemap = { xml, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
     res.type('application/xml');
     return res.send(xml);
   } catch (err) {

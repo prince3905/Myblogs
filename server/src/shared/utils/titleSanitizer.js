@@ -33,9 +33,9 @@ function sanitizeAndDeduplicateTitle(rawTitle = '', options = {}) {
     const parts = title.split(' - ').map(s => s.trim()).filter(Boolean);
     if (parts.length >= 2) {
       const seg1 = parts[0];
-      let seg2 = parts[1];
+      let seg2 = parts.slice(1).join(' - ');
       const board = seg1.split(/\b(?:Vacancy|Recruitment|Bharti|Posts?)\b/i)[0].trim();
-      if (board.length >= 3) {
+      if (board.length >= 2) {
         const escapedBoard = board.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         seg2 = seg2.replace(new RegExp(`\\s*(?:Posts?|Vacanc(?:y|ies))?\\s*${escapedBoard}\\b.*$`, 'i'), '').trim();
       }

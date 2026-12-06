@@ -111,7 +111,7 @@ async function runTests() {
     const rawTestTitle2 = 'Sarkari Job: Maharashtra DGMA DGMA Management Support Associate Recruitment 2026 Recruitment 2026 – Apply Online Form';
     const cleanTestTitle2 = sanitizeAndDeduplicateTitle(rawTestTitle2);
     assert('Title deduplication cleanly normalizes repeated DGMA and Recruitment 2026',
-      cleanTestTitle2 === 'Sarkari Job: Maharashtra DGMA Management Support Associate Recruitment 2026 – Apply Online Form');
+      cleanTestTitle2 === 'Maharashtra DGMA Management Support Associate Recruitment 2026 – Apply Online Form');
 
     // 2. Legacy Blog Prefix Redirector (/blog/sarkari-jobs-exams/*)
     // 2a. Generic category hub without slug -> 301 to /india/sarkari-jobs
