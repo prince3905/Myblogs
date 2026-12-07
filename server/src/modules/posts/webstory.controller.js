@@ -415,7 +415,7 @@ async function renderWebStory(req, res, next) {
           "ad-attributes": {
             "type": "adsense",
             "data-ad-client": "ca-pub-7044184444698366",
-            "data-ad-slot": "auto"
+            "data-ad-slot": "8790195432"
           }
         }
         </script>

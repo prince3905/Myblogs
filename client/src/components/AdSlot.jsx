@@ -37,8 +37,17 @@ if (typeof window !== 'undefined') {
   fetchAdsData();
 }
 
+function resolveSlotCode(data, format) {
+  if (!data) return '';
+  if (data[format]) return data[format];
+  if (format === 'horizontal' || format === 'infeed') {
+    return data.incontent || data.afterpost || data.sidebar || '';
+  }
+  return '';
+}
+
 export default function AdSlot({ format = 'sidebar', style }) {
-  const [code, setCode] = useState(() => (cachedAdsData ? (cachedAdsData[format] || '') : null));
+  const [code, setCode] = useState(() => (cachedAdsData ? resolveSlotCode(cachedAdsData, format) : null));
   const [loaded, setLoaded] = useState(() => Boolean(cachedAdsData));
   const ref = useRef(null);
 
@@ -47,7 +56,7 @@ export default function AdSlot({ format = 'sidebar', style }) {
   useEffect(() => {
     fetchAdsData()
       .then(data => {
-        setCode(data[format] || '');
+        setCode(resolveSlotCode(data, format));
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
@@ -55,20 +64,33 @@ export default function AdSlot({ format = 'sidebar', style }) {
 
   useEffect(() => {
     if (!code || !ref.current) return;
-    const div = document.createElement('div');
-    div.innerHTML = code;
-    const scripts = div.querySelectorAll('script');
-    scripts.forEach(oldScript => {
-      const newScript = document.createElement('script');
-      Array.from(oldScript.attributes).forEach(attr => {
-        newScript.setAttribute(attr.name, attr.value);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled || !ref.current) return;
+      const div = document.createElement('div');
+      div.innerHTML = code;
+      const scripts = div.querySelectorAll('script');
+      scripts.forEach(oldScript => {
+        const src = oldScript.getAttribute('src') || '';
+        if (src.includes('adsbygoogle.js')) {
+          oldScript.parentNode?.removeChild(oldScript);
+          return;
+        }
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach(attr => {
+          newScript.setAttribute(attr.name, attr.value);
+        });
+        newScript.textContent = oldScript.textContent;
+        oldScript.parentNode?.removeChild(oldScript);
+        div.appendChild(newScript);
       });
-      newScript.textContent = oldScript.textContent;
-      oldScript.parentNode?.removeChild(oldScript);
-      div.appendChild(newScript);
-    });
-    ref.current.innerHTML = '';
-    ref.current.appendChild(div);
+      ref.current.innerHTML = '';
+      ref.current.appendChild(div);
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [code]);
 
   if (!loaded) {

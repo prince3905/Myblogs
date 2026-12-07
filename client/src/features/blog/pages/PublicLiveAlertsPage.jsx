@@ -3096,6 +3096,11 @@ export default function PublicLiveAlertsPage() {
                 setRedirectModalOpen(true);
               })}
 
+              {/* High-Viewability AdSense Unit inside Job Modal (32px safe spacing per AdSense policy) */}
+              <Box sx={{ my: 4, width: '100%' }}>
+                <AdSlot format="incontent" style={{ my: 4 }} />
+              </Box>
+
               {/* Related Sarkari Vacancies Widget (Viral Student Retention) */}
               {relatedAlerts.length > 0 && (
                 <Box sx={{ mt: 3.5, pt: 2.5, borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
