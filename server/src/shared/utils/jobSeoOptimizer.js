@@ -92,6 +92,7 @@ function parseJobMetadata(alert = {}) {
   const postPatterns = [
     /Total\s*(?:Post|Vacancy|Vacancies|Pad)\s*[:=\-]?\s*(\d{1,6})/i,
     /(\d{1,6})\s*(?:Post|Posts|Vacancy|Vacancies|पदों|पद)\b/i,
+    /\s[-–]\s*(\d{1,5})\s+[A-Z]/,
     /\b(\d{1,6})\s*Total Vacanc/i
   ];
   for (const pat of postPatterns) {
@@ -260,20 +261,24 @@ function buildHighCtrMetaDesc(meta) {
   const subject = sanitizeAndDeduplicateTitle(`${stateStr}${cleanOrg ? cleanOrg + ' ' : ''}${postName}`);
   const combinedText = `${subject} ${category || ''}`.toLowerCase();
   const vacStr = (vacancyCount && parseInt(vacancyCount, 10) > 0) ? `(${vacancyCount} Posts)` : '';
+  const hasSubjectYear = /202[4-9]|2030/.test(subject);
+  const hasRecruitmentWord = /\b(recruitment|vacancy|bharti)\b/i.test(subject);
 
   let baseDesc = '';
   const cleanSubject = subject.replace(/\s*(?:Admission|Online Form|Result|Admit Card|Answer Key)\s*$/gi, '').trim();
 
   if (combinedText.includes('result') || combinedText.includes('score card') || combinedText.includes('merit list')) {
-    baseDesc = `${cleanSubject} Result ${year} has been declared. Check direct score card link, cut off marks, merit list, and official notice at Digital Home.`;
+    baseDesc = `${cleanSubject} Result ${hasSubjectYear ? '' : year} has been declared. Check direct score card link, cut off marks, merit list, and official notice at Digital Home.`;
   } else if (combinedText.includes('admit') || combinedText.includes('hall ticket')) {
-    baseDesc = `${cleanSubject} Admit Card ${year} is released. Download official hall ticket, check exam date, shift timings, and instructions at Digital Home.`;
+    baseDesc = `${cleanSubject} Admit Card ${hasSubjectYear ? '' : year} is released. Download official hall ticket, check exam date, shift timings, and instructions at Digital Home.`;
   } else if (combinedText.includes('answer key')) {
-    baseDesc = `${cleanSubject} Answer Key ${year} released. Download question paper response sheet PDF and submit objections at Digital Home.`;
+    baseDesc = `${cleanSubject} Answer Key ${hasSubjectYear ? '' : year} released. Download question paper response sheet PDF and submit objections at Digital Home.`;
   } else if (combinedText.includes('admission') || combinedText.includes('entrance')) {
-    baseDesc = `${cleanSubject} Admission Form ${year} is active. Check eligibility criteria, seat details, important dates, and apply online at Digital Home.`;
+    baseDesc = `${cleanSubject} Admission Form ${hasSubjectYear ? '' : year} is active. Check eligibility criteria, seat details, important dates, and apply online at Digital Home.`;
   } else {
-    baseDesc = `${subject} ${vacStr} Recruitment ${year} notification released. Check eligibility criteria, age limit, salary details, and apply online before last date at Digital Home.`;
+    const recLabel = hasRecruitmentWord ? '' : ' Recruitment';
+    const yrLabel = hasSubjectYear ? '' : ` ${year}`;
+    baseDesc = `${subject} ${vacStr}${recLabel}${yrLabel} notification released. Check eligibility criteria, age limit, salary details, and apply online form before last date at Digital Home.`;
   }
 
   baseDesc = sanitizeAndDeduplicateTitle(baseDesc);

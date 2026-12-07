@@ -1226,17 +1226,21 @@ async function scrapeOfflineVacancies() {
 async function scrapeFeeds() {
   console.log('[LiveAlert Scraper] Starting multi-source DOM scraping (1-week fresh gate active)...');
   
-  // Clean up any old listings from other sources & prune expired / older than 7 days records
+  // Clean up any old listings from other sources & prune ONLY records older than 60 days (AGENTS.md Sec 8 & 18: never 410 recently expired jobs)
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const sixtyDaysAgo = new Date();
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
   await LiveAlert.deleteMany({
     $or: [
       { source: { $nin: ['SarkariResult', 'Official Portal'] } },
-      { status: 'expired' },
-      { 
-        createdAt: { $lt: sevenDaysAgo }, 
-        parsedPostDate: { $lt: sevenDaysAgo },
-        category: { $nin: ['Result', 'Admit Card', 'Answer Key', 'Syllabus', 'Admission', 'Offline Form'] }
+      {
+        status: { $in: ['expired', 'archived'] },
+        updatedAt: { $lt: sixtyDaysAgo }
+      },
+      {
+        createdAt: { $lt: sixtyDaysAgo },
+        parsedPostDate: { $lt: sixtyDaysAgo }
       }
     ]
   });
@@ -1508,14 +1512,11 @@ async function scrapeFeeds() {
                        finalCategory === 'Certificate Verification' ||
                        /\b(admit card|result|answer key|syllabus|counselling|counseling|merit list|score card|exam date|city intimation|cut ?off|allotment)\b/i.test(title);
 
-      // Strict 1-Week Gate: Applies to Job Vacancies only (so old closed forms are skipped).
-      // Reference circulars (Syllabus, Admit Card, Admission, Answer Key, Result) remain active throughout the 2026 exam cycle!
+      // Strict 1-Week Gate for NEW vacancies: if an existing alert is already in DB, mark 'expired' (200 OK Graceful Expiry) rather than 'archived' (410)
       if (!isNonApp && safeParsedDate && safeParsedDate < sevenDaysAgo) {
-        // Mark as archived so it doesn't repeatedly choke pendingListings
         await LiveAlert.updateOne(
           { sourceUrl: href },
-          { $set: { title: cleanTitle, status: 'archived', detailsText: finalDetailsText || 'Archived Vacancy', parsedPostDate: safeParsedDate, category: finalCategory, state } },
-          { upsert: true }
+          { $set: { title: cleanTitle, status: 'expired', detailsText: finalDetailsText || 'Application Closed', parsedPostDate: safeParsedDate, category: finalCategory, state } }
         );
         continue;
       }
@@ -1524,8 +1525,7 @@ async function scrapeFeeds() {
       if (isExpired) {
         await LiveAlert.updateOne(
           { sourceUrl: href },
-          { $set: { title: cleanTitle, status: 'archived', detailsText: finalDetailsText || 'Archived Notice', parsedPostDate: safeParsedDate, category: finalCategory, state } },
-          { upsert: true }
+          { $set: { title: cleanTitle, status: 'expired', detailsText: finalDetailsText || 'Application Closed', parsedPostDate: safeParsedDate, category: finalCategory, state } }
         );
         continue; // Skip expired notices
       }

@@ -1547,9 +1547,20 @@ app.get(['/india/sarkari-jobs/:identifier', '/india/sarkari-jobs/:id', '/job-ale
       ]
     };
 
+    const jobKeywords = [
+      `${meta.board} recruitment ${meta.year}`,
+      `${meta.board} vacancy ${meta.year}`,
+      `${meta.jobName} apply online`,
+      `${meta.jobName} online form ${meta.year}`,
+      meta.state && meta.state !== 'All India' ? `${meta.state} sarkari job ${meta.year}` : '',
+      `sarkari job ${meta.year}`,
+      `sarkari result ${meta.year}`
+    ].filter(Boolean).join(', ');
+
     const metaTags = `
     <title>${highCtrTitle}</title>
     <meta name="description" content="${highCtrDesc.replace(/"/g, '&quot;')}" />
+    <meta name="keywords" content="${jobKeywords.replace(/"/g, '&quot;')}" />
     ${robotsMeta}
     <link rel="canonical" href="${canonicalUrl}" />
     <meta property="og:type" content="article" />
@@ -1569,6 +1580,7 @@ app.get(['/india/sarkari-jobs/:identifier', '/india/sarkari-jobs/:id', '/job-ale
 
     html = html.replace(/<title>.*?<\/title>/i, '');
     html = html.replace(/<meta name="description" .*?\/>/i, '');
+    html = html.replace(/<meta name="keywords" .*?\/>/i, '');
     html = html.replace(/<meta[^>]+name=["']robots["'][^>]*>/gi, '');
     html = html.replace(/<link[^>]+rel=["']canonical["'][^>]*>/gi, '');
     html = html.replace('</head>', `${metaTags}\n</head>`);

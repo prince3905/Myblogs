@@ -80,6 +80,10 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
     </section>`;
   }
 
+  const jobTitleHeading = /\b(recruitment|vacancy|bharti|result|admit card|admission|answer key)\b/i.test(meta.jobName || '')
+    ? jobName
+    : `${jobName} Recruitment ${year}`;
+
   return `
   <article class="job-article-scaffold" style="max-width: 900px; margin: 24px auto; padding: 24px 20px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65; box-sizing: border-box;">
     
@@ -190,7 +194,7 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
     <!-- 1. Post Intro (First 100 Words Guarantee: Board Name, Total Posts, Qualification, Apply Online) -->
     <section style="margin-bottom: 28px;">
       <p style="font-size: 1rem; color: #1e293b; line-height: 1.75; margin-bottom: 16px; font-weight: 500;">
-        <strong>${board}</strong> has officially announced the notification for <strong>${jobName} Recruitment ${year}</strong> for a total of <strong>${vacancyText}</strong>. Candidates holding the required <strong>${qualification}</strong> eligibility criteria can <strong>Apply Online</strong> directly through the official portal before the closing last date of <strong>${lastDate}</strong>. Comprehensive information regarding post-wise vacancy breakdown, educational eligibility, age limit relaxation, category application fee, and direct official gazette links are detailed below to help candidates submit their application form smoothly.
+        <strong>${board}</strong> has officially announced the notification for <strong>${jobTitleHeading}</strong> for a total of <strong>${vacancyText}</strong>. Candidates holding the required <strong>${qualification}</strong> eligibility criteria can <strong>Apply Online</strong> directly through the official portal before the closing last date of <strong>${lastDate}</strong>. Comprehensive information regarding post-wise vacancy breakdown, educational eligibility, age limit relaxation, category application fee, and direct official gazette links are detailed below to help candidates submit their application form smoothly.
       </p>
       <p style="font-size: 0.95rem; color: #334155; line-height: 1.7; margin-bottom: 14px; background: #f8fafc; padding: 12px 16px; border-left: 4px solid #0284c7; border-radius: 4px;">
         <strong>संक्षिप्त विवरण (Hindi Summary):</strong> <strong>${board}</strong> द्वारा <strong>${jobName}</strong> के कुल <strong>${vacancyText}</strong> पर भर्ती अधिसूचना जारी कर दी गई है। निर्धारित योग्यता धारक अभ्यर्थी <strong>Apply Online</strong> लिंक के माध्यम से अंतिम तिथि <strong>${lastDate}</strong> तक आवेदन कर सकते हैं।
