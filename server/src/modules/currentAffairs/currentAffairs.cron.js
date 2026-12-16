@@ -51,17 +51,6 @@ async function runDailyCurrentAffairsJob() {
       sendTelegramMessage(customPayload).catch(() => {});
     } catch (tgErr) {}
 
-    // 3. Trigger Web Push Notification
-    try {
-      const { sendPushNotification } = require('../../shared/services/pushNotificationService');
-      const pushPayload = {
-        title: `⚡ आज का करेंट अफेयर्स & Quiz (${dateString})`,
-        summary: doc.summary,
-        canonicalUrl: doc.canonicalUrl
-      };
-      sendPushNotification(pushPayload).catch(() => {});
-    } catch (pushErr) {}
-
   } catch (err) {
     console.error(`[CurrentAffairs Cron] Job execution failed for ${dateString}:`, err.message);
   }

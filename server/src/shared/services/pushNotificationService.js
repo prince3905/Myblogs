@@ -3,6 +3,19 @@ const mongoose = require('mongoose');
 const { logAutomation } = require('../utils/automationLogger');
 
 const DAILY_AUTO_PUSH_CAP = 3;
+const MONTHLY_AUTO_PUSH_CAP = 90;
+const MIN_AUTO_PUSH_GAP_MS = 3.5 * 60 * 60 * 1000; // Minimum 3.5 hours between auto-pushes
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function getIstWindowBounds() {
+  const nowUtc = Date.now();
+  const nowIst = new Date(nowUtc + IST_OFFSET_MS);
+
+  const startOfIstDay = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - IST_OFFSET_MS);
+  const startOfIstMonth = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), 1) - IST_OFFSET_MS);
+
+  return { startOfIstDay, startOfIstMonth };
+}
 
 function resolvePushTargetUrl(post) {
   if (post.canonicalUrl && typeof post.canonicalUrl === 'string' && post.canonicalUrl.startsWith('http')) {
@@ -21,8 +34,9 @@ function resolvePushTargetUrl(post) {
 
 /**
  * High-Speed Broadcast Service for OneSignal Web Push Notifications (Chrome & Mobile)
+ * Enforces daily (3/day), monthly (90/month), cooldown (3.5h), and duplicate-slug protections.
  * @param {Object} post - Published Blog Post or Live Alert
- * @param {Object} options - { isAuto?: boolean, bypassCap?: boolean }
+ * @param {Object} options - { isAuto?: boolean, bypassCap?: boolean, slotLabel?: string }
  */
 async function sendPushNotification(post, options = {}) {
   const appId = process.env.ONESIGNAL_APP_ID || '1be67f5d-ed1b-4f97-acf8-2f711447cc10';
@@ -33,32 +47,52 @@ async function sendPushNotification(post, options = {}) {
   }
 
   try {
-    // Shared Daily Cap & Duplicate Prevention for Auto-Broadcasts (protects subscriber retention)
     if (mongoose.connection && mongoose.connection.readyState === 1) {
       const AutomationLog = mongoose.models.AutomationLog || require('../../modules/admin/automationLog.model');
+
+      // 1. Duplicate-slug protection (never re-notify same post/vacancy within 14 days)
       if (post.slug) {
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
         const alreadySent = await AutomationLog.findOne({
           service: 'PUSH_NOTIFICATION',
           action: 'BROADCAST_SENT',
           'metadata.slug': post.slug,
-          createdAt: { $gte: sevenDaysAgo }
+          createdAt: { $gte: fourteenDaysAgo }
         }).select('_id').lean();
         if (alreadySent) {
           return { success: false, skipped: true, reason: 'Already notified for this slug' };
         }
       }
 
+      // 2. Strict Daily (3/day), Monthly (90/month), and Cooldown (3.5h) caps for auto-pushes
       if (options.isAuto && !options.bypassCap) {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const todayCount = await AutomationLog.countDocuments({
-          service: 'PUSH_NOTIFICATION',
-          action: 'BROADCAST_SENT',
-          createdAt: { $gte: startOfToday }
-        });
+        const { startOfIstDay, startOfIstMonth } = getIstWindowBounds();
+
+        const [todayCount, monthCount, latestPush] = await Promise.all([
+          AutomationLog.countDocuments({
+            service: 'PUSH_NOTIFICATION',
+            action: 'BROADCAST_SENT',
+            createdAt: { $gte: startOfIstDay }
+          }),
+          AutomationLog.countDocuments({
+            service: 'PUSH_NOTIFICATION',
+            action: 'BROADCAST_SENT',
+            createdAt: { $gte: startOfIstMonth }
+          }),
+          AutomationLog.findOne({
+            service: 'PUSH_NOTIFICATION',
+            action: 'BROADCAST_SENT'
+          }).sort({ createdAt: -1 }).select('createdAt').lean()
+        ]);
+
         if (todayCount >= DAILY_AUTO_PUSH_CAP) {
-          return { success: false, skipped: true, reason: `Daily auto-push cap (${DAILY_AUTO_PUSH_CAP}) reached` };
+          return { success: false, skipped: true, reason: `Daily IST cap (${DAILY_AUTO_PUSH_CAP}/day) reached` };
+        }
+        if (monthCount >= MONTHLY_AUTO_PUSH_CAP) {
+          return { success: false, skipped: true, reason: `Monthly cap (${MONTHLY_AUTO_PUSH_CAP}/month) reached` };
+        }
+        if (latestPush && (Date.now() - new Date(latestPush.createdAt).getTime()) < MIN_AUTO_PUSH_GAP_MS) {
+          return { success: false, skipped: true, reason: 'Minimum 3.5h cooldown active between alerts' };
         }
       }
     }
@@ -91,17 +125,18 @@ async function sendPushNotification(post, options = {}) {
     });
 
     const recipients = response.data?.recipients || 0;
-    console.log(`[OneSignal Push] Broadcast sent for "${title}" (Recipients: ${recipients})`);
+    console.log(`[OneSignal Push${options.slotLabel ? ` - ${options.slotLabel}` : ''}] Broadcast sent for "${title}" (Recipients: ${recipients})`);
 
     logAutomation({
       service: 'PUSH_NOTIFICATION',
       level: 'INFO',
       action: 'BROADCAST_SENT',
-      message: `Web push notification broadcasted for "${title}" (Recipients: ${recipients})`,
+      message: `Web push notification broadcasted${options.slotLabel ? ` (${options.slotLabel})` : ''} for "${title}" (Recipients: ${recipients})`,
       metadata: {
         postId: post._id,
         slug: post.slug,
         url: postUrl,
+        slotLabel: options.slotLabel || 'MANUAL',
         title: title,
         recipients: recipients,
         notificationId: response.data?.id
@@ -129,4 +164,85 @@ async function sendPushNotification(post, options = {}) {
   }
 }
 
-module.exports = { sendPushNotification };
+/**
+ * Peak-Hour Targeted Push Dispatcher (Runs 3x daily in IST: 9:15 AM, 1:45 PM, 7:30 PM)
+ * Selects the single highest-demand fresh un-notified Sarkari alert or blog post from the last 48 hours.
+ */
+async function dispatchPeakHourPushNotification(slotLabel = 'PEAK_SLOT') {
+  if (!mongoose.connection || mongoose.connection.readyState !== 1) {
+    return { success: false, reason: 'DB not connected' };
+  }
+
+  try {
+    const LiveAlert = mongoose.models.LiveAlert || require('../../modules/liveAlerts/liveAlert.model');
+    const BlogPost = mongoose.models.BlogPost || require('../../modules/posts/post.model');
+    const AutomationLog = mongoose.models.AutomationLog || require('../../modules/admin/automationLog.model');
+
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
+
+    const recentSentLogs = await AutomationLog.find({
+      service: 'PUSH_NOTIFICATION',
+      action: 'BROADCAST_SENT',
+      createdAt: { $gte: fourteenDaysAgo }
+    }).select('metadata.slug').lean();
+
+    const notifiedSlugs = new Set(recentSentLogs.map(l => l.metadata?.slug).filter(Boolean));
+
+    // Fetch fresh active alerts (prioritize URGENT tier first, then newest)
+    const candidateAlerts = await LiveAlert.find({
+      status: { $in: ['active', 'published'] },
+      isGlobal: { $ne: true },
+      isIndexable: { $ne: false },
+      slug: { $exists: true, $type: 'string', $ne: '' },
+      createdAt: { $gte: fortyEightHoursAgo }
+    })
+      .select('_id title slug boardName state category lastDate indexingPriority createdAt parsedPostDate')
+      .sort({ parsedPostDate: -1, createdAt: -1 })
+      .limit(40)
+      .lean();
+
+    const unnotifiedAlerts = candidateAlerts.filter(a => !notifiedSlugs.has(a.slug));
+    // Prefer URGENT (SSC, Railway, Police, Admit Card, Result, TET, Bank) over NORMAL/LOW
+    const urgentAlert = unnotifiedAlerts.find(a => a.indexingPriority === 'URGENT');
+    const normalAlert = unnotifiedAlerts.find(a => a.indexingPriority === 'NORMAL');
+    const chosenAlert = urgentAlert || normalAlert || unnotifiedAlerts[0];
+
+    if (chosenAlert) {
+      return await sendPushNotification({
+        _id: chosenAlert._id,
+        title: chosenAlert.title,
+        slug: chosenAlert.slug,
+        boardName: chosenAlert.boardName,
+        category: chosenAlert.category,
+        urlType: 'alert',
+        excerpt: `${chosenAlert.boardName || 'Govt Board'} (${chosenAlert.state || 'All India'}): ${chosenAlert.category || 'Recruitment'} जारी। डायरेक्ट आधिकारिक लिंक देखें।`
+      }, { isAuto: true, slotLabel });
+    }
+
+    // Fallback to latest fresh published BlogPost if no new alert found in last 48h
+    const candidatePosts = await BlogPost.find({
+      status: 'published',
+      isGlobal: { $ne: true },
+      isIndexable: { $ne: false },
+      slug: { $exists: true, $type: 'string', $ne: '' },
+      publishedAt: { $gte: fortyEightHoursAgo }
+    })
+      .select('_id title slug category excerpt featuredImage indexingPriority publishedAt')
+      .sort({ publishedAt: -1 })
+      .limit(15)
+      .lean();
+
+    const chosenPost = candidatePosts.find(p => !notifiedSlugs.has(p.slug));
+    if (chosenPost) {
+      return await sendPushNotification(chosenPost, { isAuto: true, slotLabel });
+    }
+
+    return { success: false, skipped: true, reason: 'No fresh un-notified urgent alerts/posts in last 48h' };
+  } catch (err) {
+    console.error(`[OneSignal Peak Dispatcher] Error in ${slotLabel}:`, err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+module.exports = { sendPushNotification, dispatchPeakHourPushNotification };

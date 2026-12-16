@@ -1079,21 +1079,6 @@ async function scrapeStateHubFeeds() {
             status: 'active'
           });
 
-          if (createdAlert && createdAlert.indexingPriority === 'URGENT' && createdAlert.slug) {
-            try {
-              const { sendPushNotification } = require('../../shared/services/pushNotificationService');
-              sendPushNotification({
-                _id: createdAlert._id,
-                title: createdAlert.title,
-                slug: createdAlert.slug,
-                boardName: createdAlert.boardName,
-                category: createdAlert.category,
-                urlType: 'alert',
-                excerpt: `${createdAlert.boardName} (${createdAlert.state}): Last Date ${createdAlert.lastDate || 'Check Official Notice'}. Click for Direct Apply Link.`
-              }, { isAuto: true }).catch(() => {});
-            } catch (pushErr) {}
-          }
-
           if (createdAlert && createdAlert.indexingPriority === 'URGENT') {
             try {
               const { generateWebStoryForLiveAlert } = require('../posts/webstory.service');
@@ -1549,7 +1534,7 @@ async function scrapeFeeds() {
       // Save or update to DB (ONLY assign slug on insert so existing URLs NEVER change)
       const generatedInsertSlug = sanitizeJobSlug(cleanTitle, boardName);
       const computedPriority = calculateIndexingPriority(cleanTitle, boardName, finalCategory);
-      const upsertRes = await LiveAlert.updateOne(
+      await LiveAlert.updateOne(
         { sourceUrl: href },
         {
           $set: {
@@ -1577,21 +1562,6 @@ async function scrapeFeeds() {
       
       console.log(`[LiveAlert Scraper] Saved alert: "${cleanTitle}" [State: ${state}]`);
       totalSaved++;
-
-      if (computedStatus === 'active' && upsertRes.upsertedCount > 0 && computedPriority === 'URGENT' && generatedInsertSlug) {
-        try {
-          const { sendPushNotification } = require('../../shared/services/pushNotificationService');
-          sendPushNotification({
-            _id: upsertRes.upsertedId,
-            title: cleanTitle,
-            slug: generatedInsertSlug,
-            boardName,
-            category: finalCategory,
-            urlType: 'alert',
-            excerpt: `${boardName} (${state}): ${finalCategory} जारी। डायरेक्ट लिंक व नोटिफिकेशन के लिए क्लिक करें।`
-          }, { isAuto: true }).catch(() => {});
-        } catch (pushErr) {}
-      }
 
       if (computedStatus === 'active') {
         try {
@@ -1961,6 +1931,21 @@ function initScheduler() {
       console.error('[LiveAlert Scheduler] Auto GSC Booster Daemon error:', err.message);
     }
   });
+
+  // Peak-Hour Student Push Notifications (3x Daily in IST: 9:15 AM, 1:45 PM, 7:30 PM)
+  // Targets exact windows when Indian job aspirants are free & actively checking phones.
+  const { dispatchPeakHourPushNotification } = require('../../shared/services/pushNotificationService');
+  cron.schedule('15 9 * * *', () => {
+    dispatchPeakHourPushNotification('MORNING_9_15_IST').catch(() => {});
+  }, { timezone: 'Asia/Kolkata' });
+
+  cron.schedule('45 13 * * *', () => {
+    dispatchPeakHourPushNotification('AFTERNOON_1_45_IST').catch(() => {});
+  }, { timezone: 'Asia/Kolkata' });
+
+  cron.schedule('30 19 * * *', () => {
+    dispatchPeakHourPushNotification('EVENING_7_30_IST').catch(() => {});
+  }, { timezone: 'Asia/Kolkata' });
 
   // Bulk Indexing Sweeper: Runs every 12 hours to continuously flush unindexed backlog into Google & Bing
   cron.schedule('0 */12 * * *', async () => {

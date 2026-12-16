@@ -584,16 +584,6 @@ blogPostSchema.post('save', async function (doc) {
       console.warn('[Post Telegram Dispatch] Warning:', tgErr.message);
     }
 
-    // Auto Web Push Notification (Chrome & Mobile) for High-Demand URGENT Posts (capped at 3/day)
-    try {
-      const { calculateIndexingPriority } = require('../seo/seoAutomation.hook');
-      const prio = doc.indexingPriority || calculateIndexingPriority(doc.title, '', doc.category);
-      if (prio === 'URGENT') {
-        const { sendPushNotification } = require('../../shared/services/pushNotificationService');
-        sendPushNotification(doc, { isAuto: true }).catch(() => {});
-      }
-    } catch (pushErr) {}
-
     // 2. Two-Way Internal Linking Builder
     try {
       require('../settings/settings.model'); // Ensure Settings model schema is loaded
