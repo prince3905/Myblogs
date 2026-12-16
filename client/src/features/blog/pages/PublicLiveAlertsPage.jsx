@@ -787,6 +787,11 @@ function renderBlogContent(alert, onActionClick) {
         return null;
       })}
 
+      {/* High-Viewability In-Content Ad Unit (Above Official Apply Links with 32px safe margin) */}
+      <Box sx={{ my: 4, width: '100%' }}>
+        <AdSlot format="incontent" style={{ my: 4 }} />
+      </Box>
+
       {/* Digital Home Student Tools & Fast Community Banner */}
       <Box sx={{ mt: 3, p: 2.5, bgcolor: 'rgba(15, 23, 42, 0.85)', borderRadius: 3, border: '1.5px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 2px 8px rgba(0,0,0,0.4)' }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#FFFFFF', mb: 1.2, display: 'flex', alignItems: 'center', gap: 0.8, fontSize: '0.9rem' }}>
@@ -3096,9 +3101,9 @@ export default function PublicLiveAlertsPage() {
                 setRedirectModalOpen(true);
               })}
 
-              {/* High-Viewability AdSense Unit inside Job Modal (32px safe spacing per AdSense policy) */}
+              {/* After-Content AdSense Unit inside Job Modal (32px safe spacing per AdSense policy) */}
               <Box sx={{ my: 4, width: '100%' }}>
-                <AdSlot format="incontent" style={{ my: 4 }} />
+                <AdSlot format="afterpost" style={{ my: 4 }} />
               </Box>
 
               {/* Related Sarkari Vacancies Widget (Viral Student Retention) */}

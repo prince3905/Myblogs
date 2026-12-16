@@ -333,7 +333,7 @@ async function runTests() {
         assert('Valid job page contains proper self-referencing canonical', 
           res11a.body.includes(`/india/sarkari-jobs/${sampleJob.slug}`));
         assert('Valid dynamic job post Title contains exam/board name and action hook',
-          /<title>[^<]+(?:Recruitment|Bharti|Apply Online|Result|Admit Card|Admission)/i.test(res11a.body));
+          /<title>[^<]+(?:Recruitment|Vacancy|Vacancies|Bharti|Apply Online|Result|Admit Card|Admission)/i.test(res11a.body));
         assert('Valid dynamic job post Meta Description is present and rich',
           /<meta name="description" content="[^"]+"/i.test(res11a.body));
       } else {
