@@ -1079,6 +1079,21 @@ async function scrapeStateHubFeeds() {
             status: 'active'
           });
 
+          if (createdAlert && createdAlert.indexingPriority === 'URGENT' && createdAlert.slug) {
+            try {
+              const { sendPushNotification } = require('../../shared/services/pushNotificationService');
+              sendPushNotification({
+                _id: createdAlert._id,
+                title: createdAlert.title,
+                slug: createdAlert.slug,
+                boardName: createdAlert.boardName,
+                category: createdAlert.category,
+                urlType: 'alert',
+                excerpt: `${createdAlert.boardName} (${createdAlert.state}): Last Date ${createdAlert.lastDate || 'Check Official Notice'}. Click for Direct Apply Link.`
+              }, { isAuto: true }).catch(() => {});
+            } catch (pushErr) {}
+          }
+
           if (createdAlert && createdAlert.indexingPriority === 'URGENT') {
             try {
               const { generateWebStoryForLiveAlert } = require('../posts/webstory.service');
@@ -1533,7 +1548,8 @@ async function scrapeFeeds() {
 
       // Save or update to DB (ONLY assign slug on insert so existing URLs NEVER change)
       const generatedInsertSlug = sanitizeJobSlug(cleanTitle, boardName);
-      await LiveAlert.updateOne(
+      const computedPriority = calculateIndexingPriority(cleanTitle, boardName, finalCategory);
+      const upsertRes = await LiveAlert.updateOne(
         { sourceUrl: href },
         {
           $set: {
@@ -1551,7 +1567,7 @@ async function scrapeFeeds() {
             detailsText: finalDetailsText,
             isGlobal: false,
             isIndexable: true,
-            indexingPriority: calculateIndexingPriority(cleanTitle, boardName, finalCategory),
+            indexingPriority: computedPriority,
             status: computedStatus
           },
           ...(generatedInsertSlug ? { $setOnInsert: { slug: generatedInsertSlug } } : {})
@@ -1561,6 +1577,21 @@ async function scrapeFeeds() {
       
       console.log(`[LiveAlert Scraper] Saved alert: "${cleanTitle}" [State: ${state}]`);
       totalSaved++;
+
+      if (computedStatus === 'active' && upsertRes.upsertedCount > 0 && computedPriority === 'URGENT' && generatedInsertSlug) {
+        try {
+          const { sendPushNotification } = require('../../shared/services/pushNotificationService');
+          sendPushNotification({
+            _id: upsertRes.upsertedId,
+            title: cleanTitle,
+            slug: generatedInsertSlug,
+            boardName,
+            category: finalCategory,
+            urlType: 'alert',
+            excerpt: `${boardName} (${state}): ${finalCategory} जारी। डायरेक्ट लिंक व नोटिफिकेशन के लिए क्लिक करें।`
+          }, { isAuto: true }).catch(() => {});
+        } catch (pushErr) {}
+      }
 
       if (computedStatus === 'active') {
         try {
