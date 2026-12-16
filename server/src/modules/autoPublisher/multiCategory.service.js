@@ -334,17 +334,41 @@ async function publishMultiCategoryPost(targetCategory, manualTopic = null) {
   const featuredImage = generatedData.featuredImage || await getCategoryBannerImage(category, selectedTopic);
 
   // 5. Build and save the BlogPost (triggers Google Indexing + IndexNow automatically via post('save') hook)
+  const { buildPostSeoEngine } = require('../seo/seoAutomation.hook');
+  const postTitle = generatedData.title || selectedTopic;
+  const postSeoTitle = generatedData.seoTitle || postTitle;
+  const postSeoDesc = generatedData.seoDescription || generatedData.excerpt || selectedTopic;
+  const postSeoKeywords = Array.isArray(generatedData.seoKeywords) ? generatedData.seoKeywords : [category, selectedTopic];
+  const postFocusKeyword = generatedData.focusKeyword || selectedTopic.split(' ').slice(0, 4).join(' ');
+  const postTags = Array.isArray(generatedData.tags) ? generatedData.tags : [category, 'Guide 2026', 'Tutorial'];
+  const catSlug = (category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'sarkari-jobs-exams';
+  const postCanonicalUrl = `https://www.digitalhomeblog.in/blog/${catSlug}/${finalSlug}`;
+  const postSeoEngine = buildPostSeoEngine({
+    title: postTitle,
+    seoTitle: postSeoTitle,
+    seoDescription: postSeoDesc,
+    excerpt: postSeoDesc,
+    focusKeyword: postFocusKeyword,
+    seoKeywords: postSeoKeywords,
+    tags: postTags,
+    canonicalUrl: postCanonicalUrl
+  }, {
+    includeGenericSarkari: /sarkari/i.test(category || '')
+  });
+
   const newPost = new BlogPost({
-    title: generatedData.title || selectedTopic,
+    title: postTitle,
     slug: finalSlug,
     category: category,
     content: generatedData.content,
     excerpt: generatedData.excerpt || generatedData.seoDescription || selectedTopic,
-    seoTitle: generatedData.seoTitle || generatedData.title || selectedTopic,
-    seoDescription: generatedData.seoDescription || generatedData.excerpt || selectedTopic,
-    seoKeywords: Array.isArray(generatedData.seoKeywords) ? generatedData.seoKeywords : [category, selectedTopic],
-    focusKeyword: generatedData.focusKeyword || selectedTopic.split(' ').slice(0, 4).join(' '),
-    tags: Array.isArray(generatedData.tags) ? generatedData.tags : [category, 'Guide 2026', 'Tutorial'],
+    seoTitle: postSeoTitle,
+    seoDescription: postSeoDesc,
+    seoKeywords: postSeoKeywords,
+    focusKeyword: postFocusKeyword,
+    tags: postTags,
+    canonicalUrl: postCanonicalUrl,
+    seoEngine: postSeoEngine,
     featuredImage: featuredImage,
     status: 'published',
     publishedAt: new Date(),

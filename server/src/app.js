@@ -1009,12 +1009,24 @@ app.get('/blog/:category/:slug', async (req, res, next) => {
         ? '<meta name="robots" content="max-image-preview:large, index, follow" />'
         : '<meta name="robots" content="noindex, follow" />';
 
+      const rawPostKeywords = [
+        post.focusKeyword,
+        ...(Array.isArray(post.seoEngine?.shortTailKeywords) ? post.seoEngine.shortTailKeywords : []),
+        ...(Array.isArray(post.seoKeywords) ? post.seoKeywords : []),
+        ...(Array.isArray(post.tags) ? post.tags : [])
+      ].map((k) => (k || '').trim()).filter(Boolean);
+      const uniquePostKeywords = Array.from(new Set(rawPostKeywords)).slice(0, 10).join(', ');
+      const postKeywordsMeta = uniquePostKeywords
+        ? `<meta name="keywords" content="${uniquePostKeywords.replace(/"/g, '&quot;')}" />`
+        : '';
+
       // SEO Social Metadata Block
       const metaTags = `
     <title>${fullTitle}</title>
     <link rel="canonical" href="${canonicalUrl}" />
     ${robotsMeta}
     <meta name="description" content="${desc}" />
+    ${postKeywordsMeta}
     <meta property="og:title" content="${fullTitle}" />
     <meta property="og:description" content="${desc}" />
     <meta property="og:type" content="article" />
@@ -1034,6 +1046,9 @@ app.get('/blog/:category/:slug', async (req, res, next) => {
       // Remove default title/meta tags to prevent duplicates and append post specific tags
       html = html.replace(/<title>.*?<\/title>/, '');
       html = html.replace(/<meta name="description" .*?\/>/, '');
+      if (postKeywordsMeta) {
+        html = html.replace(/<meta name="keywords" .*?\/>/i, '');
+      }
       html = html.replace(/<meta[^>]+name=["']robots["'][^>]*>/gi, '');
       html = html.replace('</head>', `${metaTags}\n</head>`);
 
@@ -1547,15 +1562,18 @@ app.get(['/india/sarkari-jobs/:identifier', '/india/sarkari-jobs/:id', '/job-ale
       ]
     };
 
-    const jobKeywords = [
+    const normalizedMetaState = /^central\/all india$/i.test((meta.state || '').trim())
+      ? 'All India'
+      : (meta.state || '').trim();
+    const jobKeywords = Array.from(new Set([
       `${meta.board} recruitment ${meta.year}`,
       `${meta.board} vacancy ${meta.year}`,
       `${meta.jobName} apply online`,
       `${meta.jobName} online form ${meta.year}`,
-      meta.state && meta.state !== 'All India' ? `${meta.state} sarkari job ${meta.year}` : '',
+      normalizedMetaState ? `${normalizedMetaState} sarkari job ${meta.year}` : '',
       `sarkari job ${meta.year}`,
       `sarkari result ${meta.year}`
-    ].filter(Boolean).join(', ');
+    ].map((k) => k.trim()).filter(Boolean))).join(', ');
 
     const metaTags = `
     <title>${highCtrTitle}</title>

@@ -22,14 +22,14 @@ function sanitizeTitleForSeo(rawTitle = '') {
 /**
  * Extract organization and short-tail keyword tokens
  */
-function extractShortTailKeywords(title, boardName = '') {
+function extractShortTailKeywords(title, boardName = '', options = {}) {
   const shortKeywords = new Set();
 
   if (boardName && boardName !== 'Official Board' && boardName !== 'Sarkari Feed') {
     shortKeywords.add(boardName.trim());
   }
 
-  const titleUpper = title.toUpperCase();
+  const titleUpper = (title || '').toUpperCase();
   for (const org of KNOWN_ORGS) {
     const orgUpper = org.toUpperCase();
     if (titleUpper.includes(orgUpper)) {
@@ -37,11 +37,13 @@ function extractShortTailKeywords(title, boardName = '') {
     }
   }
 
-  // Key generic high-intent terms
-  shortKeywords.add('Sarkari Result 2026');
-  shortKeywords.add('Sarkari Job');
-  shortKeywords.add('Recruitment 2026');
-  shortKeywords.add('Apply Online Form');
+  // Key generic high-intent terms (for Sarkari / Indian jobs)
+  if (options.includeGenericSarkari !== false) {
+    shortKeywords.add('Sarkari Result 2026');
+    shortKeywords.add('Sarkari Job');
+    shortKeywords.add('Recruitment 2026');
+    shortKeywords.add('Apply Online Form');
+  }
 
   return Array.from(shortKeywords).slice(0, 8);
 }
@@ -330,8 +332,73 @@ async function dispatchSeoIndexing(doc, url) {
   }
 }
 
+/**
+ * Build a populated seoEngine object for newly auto-published BlogPost documents
+ * without modifying any post slug or canonical URL pattern.
+ */
+function buildPostSeoEngine(postData = {}, options = {}) {
+  const cleanTitle = sanitizeTitleForSeo(postData.title || '');
+  const rawMetaTitle = (postData.seoTitle || postData.title || '').trim();
+  const customMetaTitle = sanitizeAndDeduplicateTitle(rawMetaTitle, { maxLen: 70 });
+
+  const rawMetaDesc = (postData.seoDescription || postData.excerpt || '').trim();
+  const customMetaDescription = rawMetaDesc.length > 155
+    ? `${rawMetaDesc.slice(0, 152).trim()}...`
+    : rawMetaDesc;
+
+  const includeGenericSarkari = options.includeGenericSarkari !== false;
+  const extractedShort = extractShortTailKeywords(cleanTitle, options.boardName || '', {
+    includeGenericSarkari
+  });
+
+  const candidateKeywords = [
+    postData.focusKeyword,
+    ...extractedShort,
+    ...(Array.isArray(postData.seoKeywords) ? postData.seoKeywords : []),
+    ...(Array.isArray(postData.tags) ? postData.tags : [])
+  ];
+
+  const seenLower = new Set();
+  const shortTailKeywords = [];
+  for (const kw of candidateKeywords) {
+    const trimmed = typeof kw === 'string' ? kw.trim() : '';
+    if (!trimmed || trimmed.length > 55) continue;
+    const key = trimmed.toLowerCase();
+    if (seenLower.has(key)) continue;
+    seenLower.add(key);
+    shortTailKeywords.push(trimmed);
+    if (shortTailKeywords.length >= 10) break;
+  }
+
+  const longTailKeywords = includeGenericSarkari
+    ? buildLongTailKeywords(cleanTitle)
+    : cleanTitle
+      ? [
+          `${cleanTitle} guide 2026`,
+          `${cleanTitle} eligibility and apply steps`,
+          `${cleanTitle} official updates`
+        ]
+      : [];
+
+  const faqs = Array.isArray(options.faqs) ? options.faqs : [];
+  const effectiveTitle = customMetaTitle || cleanTitle;
+  const seoScore = calculateSeoScore(effectiveTitle, customMetaDescription, faqs, cleanTitle);
+
+  return {
+    isAutoMode: true,
+    shortTailKeywords,
+    longTailKeywords,
+    customMetaTitle,
+    customMetaDescription,
+    canonicalUrl: (postData.canonicalUrl || '').trim(),
+    seoScore,
+    faqs
+  };
+}
+
 module.exports = {
   processSeoAutomation,
+  buildPostSeoEngine,
   dispatchSeoIndexing,
   calculateIndexingPriority,
   processNormalBatchQueue,

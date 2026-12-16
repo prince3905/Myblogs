@@ -831,6 +831,23 @@ ${buttonHtmlBlock}
   const cleanPostSeoDesc = stripSarkariResultMentionsAndLinks(processed.seoDescription);
   const cleanPostTags = (processed.tags || []).map(t => stripSarkariResultMentionsAndLinks(t));
 
+  const { buildPostSeoEngine } = require('../seo/seoAutomation.hook');
+  const postCanonicalUrl = `https://www.digitalhomeblog.in/blog/sarkari-jobs-exams/${processed.slug}`;
+  const cleanFocusKeyword = stripSarkariResultMentionsAndLinks(processed.focusKeyword || '');
+  const postSeoEngine = buildPostSeoEngine({
+    title: cleanPostTitle,
+    seoTitle: cleanPostSeoTitle,
+    seoDescription: cleanPostSeoDesc,
+    excerpt: cleanPostExcerpt,
+    focusKeyword: cleanFocusKeyword,
+    seoKeywords: cleanPostTags,
+    tags: cleanPostTags,
+    canonicalUrl: postCanonicalUrl
+  }, {
+    boardName: alert.boardName || '',
+    includeGenericSarkari: true
+  });
+
   // Create and save Mongoose BlogPost document directly as PUBLISHED
   const newPost = new BlogPost({
     title: cleanPostTitle,
@@ -844,9 +861,10 @@ ${buttonHtmlBlock}
     publishedAt: new Date(),
     seoTitle: cleanPostSeoTitle,
     seoDescription: cleanPostSeoDesc,
-    seoKeywords: cleanPostTags,
-    focusKeyword: processed.focusKeyword || '',
-    canonicalUrl: `https://www.digitalhomeblog.in/blog/sarkari-jobs-exams/${processed.slug}`,
+    seoKeywords: Array.from(new Set([...cleanPostTags, ...(postSeoEngine.shortTailKeywords || [])])).filter(Boolean),
+    focusKeyword: cleanFocusKeyword || postSeoEngine.shortTailKeywords?.[0] || '',
+    canonicalUrl: postCanonicalUrl,
+    seoEngine: postSeoEngine,
     author: 'Harry Prince'
   });
 

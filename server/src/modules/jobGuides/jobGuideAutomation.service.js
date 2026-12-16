@@ -156,17 +156,41 @@ async function publishAutomatedJobGuide(targetRegion = 'indian', manualTopic = n
   }
 
   // 7. Save BlogPost to MongoDB
+  const { buildPostSeoEngine } = require('../seo/seoAutomation.hook');
+  const guideTitle = generatedData.title || selectedTopic;
+  const guideSeoTitle = generatedData.seoTitle || guideTitle;
+  const guideSeoDesc = generatedData.seoDescription || generatedData.excerpt || selectedTopic;
+  const guideSeoKeywords = Array.isArray(generatedData.seoKeywords) ? generatedData.seoKeywords : [category, selectedTopic, 'Career Guide 2026', 'Sarkari Jobs'];
+  const guideFocusKeyword = generatedData.focusKeyword || selectedTopic.split(' ').slice(0, 4).join(' ');
+  const guideTags = [category, region === 'global' ? 'Global Jobs' : 'Sarkari Jobs', 'Career Guide 2026', topicMeta.intent || 'Guide'];
+  const catSlug = (category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'sarkari-jobs-exams';
+  const guideCanonicalUrl = `https://www.digitalhomeblog.in/blog/${catSlug}/${finalSlug}`;
+  const guideSeoEngine = buildPostSeoEngine({
+    title: guideTitle,
+    seoTitle: guideSeoTitle,
+    seoDescription: guideSeoDesc,
+    excerpt: guideSeoDesc,
+    focusKeyword: guideFocusKeyword,
+    seoKeywords: guideSeoKeywords,
+    tags: guideTags,
+    canonicalUrl: guideCanonicalUrl
+  }, {
+    includeGenericSarkari: region !== 'global'
+  });
+
   const newPost = new BlogPost({
-    title: generatedData.title || selectedTopic,
+    title: guideTitle,
     slug: finalSlug,
     category: category,
     content: finalContent,
     excerpt: generatedData.excerpt || generatedData.seoDescription || selectedTopic,
-    seoTitle: generatedData.seoTitle || generatedData.title || selectedTopic,
-    seoDescription: generatedData.seoDescription || generatedData.excerpt || selectedTopic,
-    seoKeywords: Array.isArray(generatedData.seoKeywords) ? generatedData.seoKeywords : [category, selectedTopic, 'Career Guide 2026', 'Sarkari Jobs'],
-    focusKeyword: generatedData.focusKeyword || selectedTopic.split(' ').slice(0, 4).join(' '),
-    tags: [category, region === 'global' ? 'Global Jobs' : 'Sarkari Jobs', 'Career Guide 2026', topicMeta.intent || 'Guide'],
+    seoTitle: guideSeoTitle,
+    seoDescription: guideSeoDesc,
+    seoKeywords: guideSeoKeywords,
+    focusKeyword: guideFocusKeyword,
+    tags: guideTags,
+    canonicalUrl: guideCanonicalUrl,
+    seoEngine: guideSeoEngine,
     featuredImage: featuredImage,
     author: 'Global Careers Intelligence Desk',
     status: 'published',
