@@ -546,22 +546,30 @@ async function buildHomepageHtml() {
     const [storiesRes, alertsRes, resultsRes, admitsRes, sarkariRes, caRes] = await Promise.allSettled([
       WebStory.find({ status: 'published' }).sort({ publishedAt: -1, createdAt: -1 }).limit(6).lean(),
       LiveAlert.find({ status: { $in: ['active', 'published'] } })
-        .select('-detailsText')
+        .select('-detailsText -seoEngine')
         .sort({ isHighlight: -1, parsedPostDate: -1, createdAt: -1 })
         .limit(60)
         .lean(),
       LiveAlert.find({ status: { $in: ['active', 'published'] }, category: { $regex: /^Result/i } })
-        .select('-detailsText')
+        .select('-detailsText -seoEngine')
         .sort({ isHighlight: -1, parsedPostDate: -1, createdAt: -1 })
         .limit(10)
         .lean(),
       LiveAlert.find({ status: { $in: ['active', 'published'] }, category: { $regex: /^Admit/i } })
-        .select('-detailsText')
+        .select('-detailsText -seoEngine')
         .sort({ isHighlight: -1, parsedPostDate: -1, createdAt: -1 })
         .limit(10)
         .lean(),
-      BlogPost.find({ status: 'published', category: 'Sarkari Jobs & Exams' }).sort({ publishedAt: -1, createdAt: -1 }).limit(6).lean(),
-      CurrentAffairs.find({ status: 'published' }).sort({ publishDate: -1, createdAt: -1 }).limit(6).lean()
+      BlogPost.find({ status: 'published', category: 'Sarkari Jobs & Exams' })
+        .select('title slug category featuredImage excerpt views readingTime readingTimeMinutes author publishedAt createdAt')
+        .sort({ publishedAt: -1, createdAt: -1 })
+        .limit(6)
+        .lean(),
+      CurrentAffairs.find({ status: 'published' })
+        .select('title slug dateString publishDate summary highlights categories readingTimeMinutes views featuredImage createdAt')
+        .sort({ publishDate: -1, createdAt: -1 })
+        .limit(6)
+        .lean()
     ]);
 
     initialStories = storiesRes.status === 'fulfilled' ? (storiesRes.value || []) : [];
