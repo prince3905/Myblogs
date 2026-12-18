@@ -1,5 +1,44 @@
 const mongoose = require('mongoose');
 const { sanitizeAndDeduplicateTitle } = require('../../shared/utils/titleSanitizer');
+const { detectStoryKind } = require('./webstory.service');
+
+const AMP_SLIDE_LABELS = {
+  result: {
+    b1: '📢 Official Result Out', c1: '📢 रिजल्ट व मेरिट लिस्ट देखें',
+    b2: '🏛️ Board & Exam Summary', c2: '🏛️ परीक्षा विवरण व चयन सूची',
+    b3: '📊 Score Card & Cut-Off', c3: '📊 स्कोर कार्ड व कट-ऑफ चेक करें',
+    c5: '👉 ऑफिशियल रिजल्ट PDF डाउनलोड लिंक',
+    next: '⏭️ स्वाइप करें अगले अपडेट के लिए ➔'
+  },
+  admit: {
+    b1: '⚡ Admit Card Released', c1: '⚡ हॉल टिकट व परीक्षा केंद्र देखें',
+    b2: '🏛️ Exam & Shift Details', c2: '🏛️ एग्जाम सिटी व शिफ्ट विवरण',
+    b3: '🪪 Exam Day Instructions', c3: '🪪 जरूरी दस्तावेज व निर्देश पढ़ें',
+    c5: '👉 डायरेक्ट एडमिट कार्ड डाउनलोड लिंक',
+    next: '⏭️ स्वाइप करें अगले अपडेट के लिए ➔'
+  },
+  answer_key: {
+    b1: '📝 Official Answer Key', c1: '📝 आधिकारिक उत्तर कुंजी देखें',
+    b2: '🏛️ Set & Shift Paper', c2: '🏛️ प्रश्न पत्र व रिस्पॉन्स शीट',
+    b3: '⚖️ Objection & Marks', c3: '⚖️ आपत्ति व अंक गणना नियम',
+    c5: '👉 आंसर की PDF डाउनलोड लिंक',
+    next: '⏭️ स्वाइप करें अगले अपडेट के लिए ➔'
+  },
+  admission: {
+    b1: '🎓 Admission Notice 2026', c1: '🎓 प्रवेश व काउंसलिंग विवरण देखें',
+    b2: '📋 Eligibility & Courses', c2: '📋 पात्रता व आवश्यक दस्तावेज',
+    b3: '📅 Dates & Fees', c3: '📅 अंतिम तिथि व फीस विवरण देखें',
+    c5: '👉 ऑफिशियल एडमिशन रजिस्ट्रेशन लिंक',
+    next: '⏭️ स्वाइप करें अगली सूचना के लिए ➔'
+  },
+  recruitment: {
+    b1: '🔥 Live Vacancy Alert', c1: '📢 पूरी भर्ती विवरण व कुल पद चेक करें',
+    b2: '📋 Eligibility & Age Limit', c2: '📋 शैक्षणिक योग्यता व आयु सीमा देखें',
+    b3: '📅 Dates & Application Fee', c3: '📅 अंतिम तिथि व फीस विवरण देखें',
+    c5: '👉 आधिकारिक नोटिफिकेशन PDF व ऑनलाइन फॉर्म',
+    next: '⏭️ स्वाइप करें अगली भर्ती देखने के लिए ➔'
+  }
+};
 
 require('./post.model');
 require('./webstory.model');
@@ -250,6 +289,8 @@ async function renderWebStory(req, res, next) {
     const cleanTitle = sanitizeAndDeduplicateTitle(story.title || '');
     const escapedTitle = escapeXml(cleanTitle);
     const escapedDesc = escapeXml(story.slides?.[0]?.text || cleanTitle);
+    const storyKind = detectStoryKind(`${story.title || ''} ${story.slug || ''}`);
+    const labels = AMP_SLIDE_LABELS[storyKind] || AMP_SLIDE_LABELS.recruitment;
 
     const ampHtml = `<!doctype html>
 <html amp lang="hi">
@@ -432,13 +473,13 @@ async function renderWebStory(req, res, next) {
         </amp-story-grid-layer>
         <amp-story-grid-layer template="vertical">
           <div class="text-layer">
-            <span class="badge badge-live" animate-in="fade-in" animate-in-duration="0.4s">🔥 Live Vacancy Alert</span>
+            <span class="badge badge-live" animate-in="fade-in" animate-in-duration="0.4s">${labels.b1}</span>
             <h1 class="slide-title" animate-in="fly-in-bottom" animate-in-duration="0.5s">${escapeXml(story.slides?.[0]?.heading || story.title)}</h1>
             <p class="slide-desc" animate-in="fly-in-bottom" animate-in-duration="0.6s" animate-in-delay="0.1s">${escapeXml(story.slides?.[0]?.text || story.title)}</p>
           </div>
         </amp-story-grid-layer>
         <amp-story-page-outlink layout="nodisplay" theme="dark">
-          <a href="${postUrl}">📢 पूरी भर्ती विवरण व कुल पद चेक करें</a>
+          <a href="${postUrl}">${labels.c1}</a>
         </amp-story-page-outlink>
       </amp-story-page>
 
@@ -453,13 +494,13 @@ async function renderWebStory(req, res, next) {
         </amp-story-grid-layer>
         <amp-story-grid-layer template="vertical">
           <div class="text-layer">
-            <span class="badge" animate-in="fade-in" animate-in-duration="0.4s">📋 Eligibility & Age Limit</span>
+            <span class="badge" animate-in="fade-in" animate-in-duration="0.4s">${labels.b2}</span>
             <h2 class="slide-title" animate-in="fly-in-bottom" animate-in-duration="0.5s">${escapeXml(story.slides?.[1]?.heading || 'Eligibility & Rules')}</h2>
             <p class="slide-desc" animate-in="fly-in-bottom" animate-in-duration="0.6s" animate-in-delay="0.1s">${escapeXml(story.slides?.[1]?.text || 'Check qualification details in full article.')}</p>
           </div>
         </amp-story-grid-layer>
         <amp-story-page-outlink layout="nodisplay" theme="dark">
-          <a href="${postUrl}">📋 शैक्षणिक योग्यता व आयु सीमा देखें</a>
+          <a href="${postUrl}">${labels.c2}</a>
         </amp-story-page-outlink>
       </amp-story-page>
 
@@ -474,13 +515,13 @@ async function renderWebStory(req, res, next) {
         </amp-story-grid-layer>
         <amp-story-grid-layer template="vertical">
           <div class="text-layer">
-            <span class="badge" animate-in="fade-in" animate-in-duration="0.4s">📅 Dates & Application Fee</span>
+            <span class="badge" animate-in="fade-in" animate-in-duration="0.4s">${labels.b3}</span>
             <h2 class="slide-title" animate-in="fly-in-bottom" animate-in-duration="0.5s">${escapeXml(story.slides?.[2]?.heading || 'Dates & Fees')}</h2>
             <p class="slide-desc" animate-in="fly-in-bottom" animate-in-duration="0.6s" animate-in-delay="0.1s">${escapeXml(story.slides?.[2]?.text || 'Important application dates & fee details.')}</p>
           </div>
         </amp-story-grid-layer>
         <amp-story-page-outlink layout="nodisplay" theme="dark">
-          <a href="${postUrl}">📅 अंतिम तिथि व फीस विवरण देखें</a>
+          <a href="${postUrl}">${labels.c3}</a>
         </amp-story-page-outlink>
       </amp-story-page>
 
@@ -519,11 +560,11 @@ async function renderWebStory(req, res, next) {
             <span class="badge badge-center badge-live" animate-in="fade-in" animate-in-duration="0.4s">⚡ 100% Direct Official Link</span>
             <h2 class="slide-title" animate-in="fly-in-bottom" animate-in-duration="0.5s">${escapeXml(story.slides?.[4]?.heading || 'Apply Online Now')}</h2>
             <p class="slide-desc" animate-in="fly-in-bottom" animate-in-duration="0.6s" animate-in-delay="0.1s">${escapeXml(story.slides?.[4]?.text || 'Click below to read full guide, syllabus and apply.')}</p>
-            <div class="next-pill" animate-in="fade-in" animate-in-duration="0.5s" animate-in-delay="0.2s">⏭️ स्वाइप करें अगली भर्ती देखने के लिए ➔</div>
+            <div class="next-pill" animate-in="fade-in" animate-in-duration="0.5s" animate-in-delay="0.2s">${labels.next}</div>
           </div>
         </amp-story-grid-layer>
         <amp-story-page-outlink layout="nodisplay" theme="dark">
-          <a href="${postUrl}">👉 आधिकारिक नोटिफिकेशन PDF व ऑनलाइन फॉर्म</a>
+          <a href="${postUrl}">${labels.c5}</a>
         </amp-story-page-outlink>
       </amp-story-page>
 

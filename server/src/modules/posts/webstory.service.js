@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const axios = require('axios');
 const env = require('../../config/env');
 const { sanitizeAndDeduplicateTitle } = require('../../shared/utils/titleSanitizer');
+const { parseJobMetadata } = require('../../shared/utils/jobSeoOptimizer');
 const { calculateIndexingPriority } = require('../seo/seoAutomation.hook');
 
 require('./webstory.model');
@@ -309,6 +310,168 @@ Each slide MUST contain a descriptive 'imageQuery' to fetch the background.
  * Fast, deterministic (no LLM, no 429 risk) Web Story generator for Tier-1 LiveAlert jobs.
  * Enforces strict crawl budget rules (max 8 stories per day, Tier-1 or 50+ posts only).
  */
+function detectStoryKind(title = '', category = '') {
+  const haystack = `${title} ${category}`.toLowerCase();
+  if (/\b(result|score\s*card|merit\s*list|cut\s*off|cutoff|final\s*result|marks)\b/i.test(haystack)) return 'result';
+  if (/\b(admit\s*card|hall\s*ticket|exam\s*city|exam\s*date|exam\s*schedule|call\s*letter|interview\s*schedule)\b/i.test(haystack)) return 'admit';
+  if (/\b(answer\s*key|omr|response\s*sheet|question\s*paper)\b/i.test(haystack)) return 'answer_key';
+  if (/\b(admission|counselling|entrance|cet|pet|seat\s*allotment)\b/i.test(haystack)) return 'admission';
+  return 'recruitment';
+}
+
+function buildUniqueLiveAlertStoryTitle(cleanTitle, storyKind, parsedVacancies) {
+  const shortTitle = sanitizeAndDeduplicateTitle(cleanTitle, { maxLen: 60 });
+  let candidate;
+  switch (storyKind) {
+    case 'result':
+      candidate = `${shortTitle} Out – Check Cut-Off & Direct Link`;
+      break;
+    case 'admit':
+      candidate = `${shortTitle} – Exam Date & Download Direct Link`;
+      break;
+    case 'answer_key':
+      candidate = `${shortTitle} Out – Check Official Key & PDF Link`;
+      break;
+    case 'admission':
+      candidate = `${shortTitle} – Eligibility, Dates & Direct Link`;
+      break;
+    default: {
+      const hasCountInTitle = parsedVacancies > 0 && new RegExp(`\\b${parsedVacancies}\\b`).test(shortTitle);
+      candidate = (parsedVacancies > 0 && !hasCountInTitle)
+        ? `${shortTitle} (${parsedVacancies} Posts) – Apply Online Link`
+        : `${shortTitle} – Eligibility, Dates & Apply Link`;
+      break;
+    }
+  }
+  return sanitizeAndDeduplicateTitle(candidate, { maxLen: 90 });
+}
+
+function buildCategoryAwareAlertSlides(storyKind, ctx, slideImages) {
+  const { cleanTitle, board, state, lastDate, qualification, salary, parsedVacancies } = ctx;
+  const vacancyText = parsedVacancies > 0 ? `${parsedVacancies}+ कुल पद` : 'विभिन्न पद';
+  const shortName = sanitizeAndDeduplicateTitle(cleanTitle, { maxLen: 58 });
+
+  const templates = {
+    result: [
+      {
+        heading: `📢 ${shortName}`,
+        text: `${board} ने आधिकारिक रिजल्ट और मेरिट/स्कोर कार्ड जारी कर दिया है। अपना रोल नंबर तुरंत जांचें।`
+      },
+      {
+        heading: `🏛️ बोर्ड एवं परीक्षा सारांश`,
+        text: `संस्था: ${board} | राज्य: ${state} | आधिकारिक पोर्टल पर चयनित अभ्यर्थियों की सूची उपलब्ध है।`
+      },
+      {
+        heading: `📊 स्कोर कार्ड व कट-ऑफ चेक`,
+        text: `रजिस्ट्रेशन नंबर व जन्मतिथि से व्यक्तिगत अंक, श्रेणीवार कट-ऑफ और मेरिट स्टेटस ऑनलाइन देखें।`
+      },
+      {
+        heading: `📄 आगे की चयन प्रक्रिया`,
+        text: `सफल अभ्यर्थी अगले चरण / डॉक्यूमेंट वेरिफिकेशन (DV) की तिथियां व आवश्यक दस्तावेज तैयार रखें।`
+      },
+      {
+        heading: `⚡ ऑफिशियल रिजल्ट डायरेक्ट लिंक`,
+        text: `${shortName} पीडीएफ व स्कोर कार्ड सीधे ऑफिशियल वेबसाइट से चेक करने के लिए नीचे टैप करें।`
+      }
+    ],
+    admit: [
+      {
+        heading: `⚡ ${shortName}`,
+        text: `${board} की परीक्षा का एडमिट कार्ड / एग्जाम सिटी स्लिप जारी हो चुकी है। परीक्षा केंद्र तुरंत जांचें।`
+      },
+      {
+        heading: `🏛️ परीक्षा एवं बोर्ड विवरण`,
+        text: `आयोग/बोर्ड: ${board} | क्षेत्र: ${state} | लॉगिन क्रेडेंशियल से हॉल टिकट डाउनलोड करें।`
+      },
+      {
+        heading: `🪪 परीक्षा केंद्र पर जरूरी दस्तावेज`,
+        text: `प्रिंटेड एडमिट कार्ड के साथ मूल फोटो पहचान पत्र (Aadhaar/PAN) और पासपोर्ट फोटो साथ ले जाएं।`
+      },
+      {
+        heading: `📅 रिपोर्टिंग समय व निर्देश`,
+        text: `गेट बंद होने के समय से पहले केंद्र पर पहुंचें और हॉल टिकट में दिए दिशा-निर्देश ध्यान से पढ़ें।`
+      },
+      {
+        heading: `⚡ डायरेक्ट एडमिट कार्ड डाउनलोड लिंक`,
+        text: `${shortName} डाउनलोड करने के लिए आधिकारिक पोर्टल लिंक नीचे उपलब्ध है।`
+      }
+    ],
+    answer_key: [
+      {
+        heading: `📝 ${shortName}`,
+        text: `${board} ने आधिकारिक उत्तर कुंजी (Answer Key) जारी कर दी है। अपने उत्तर व संभावित अंक मिलाएं।`
+      },
+      {
+        heading: `🏛️ प्रश्न पत्र व रिस्पॉन्स शीट`,
+        text: `संस्था: ${board} | राज्य: ${state} | सभी सेट और शिफ्ट की प्रोविजनल/फाइनल कुंजी उपलब्ध है।`
+      },
+      {
+        heading: `⚖️ आपत्ति (Objection) दर्ज नियम`,
+        text: `यदि किसी प्रश्न के उत्तर में त्रुटि लगे, तो निर्धारित तिथि के भीतर प्रमाण सहित ऑनलाइन आपत्ति दर्ज करें।`
+      },
+      {
+        heading: `📅 नेगेटिव मार्किंग व स्कोर गणना`,
+        text: `सही व गलत उत्तरों की गणना कर अपनी श्रेणी के संभावित कट-ऑफ से तुलना करें।`
+      },
+      {
+        heading: `⚡ ऑफिशियल आंसर की डाउनलोड लिंक`,
+        text: `${shortName} पीडीएफ व लॉगिन पोर्टल खोलने के लिए नीचे Swipe Up / टैप करें।`
+      }
+    ],
+    admission: [
+      {
+        heading: `🎓 ${shortName}`,
+        text: `${board} प्रवेश/काउंसलिंग नोटिफिकेशन जारी! आवेदन प्रक्रिया, योग्यता और शेड्यूल की मुख्य जानकारी देखें।`
+      },
+      {
+        heading: `🏛️ संस्थान एवं कोर्स विवरण`,
+        text: `संस्थान/बोर्ड: ${board} | स्थान: ${state} | पात्र छात्र अंतिम तिथि से पहले रजिस्ट्रेशन करें।`
+      },
+      {
+        heading: `📋 आवश्यक पात्रता एवं दस्तावेज`,
+        text: `योग्यता: ${qualification} | मार्कशीट, फोटो, हस्ताक्षर व श्रेणी प्रमाणपत्र स्कैन कर तैयार रखें।`
+      },
+      {
+        heading: `📅 महत्वपूर्ण तिथियां व शुल्क`,
+        text: `आवेदन/काउंसलिंग तिथि: ${lastDate} | आधिकारिक ब्राउचर से श्रेणीवार आवेदन शुल्क की पुष्टि करें।`
+      },
+      {
+        heading: `⚡ ऑफिशियल एडमिशन पोर्टल लिंक`,
+        text: `${shortName} ऑनलाइन रजिस्ट्रेशन व इन्फॉर्मेशन बुलेटिन के लिए नीचे टैप करें।`
+      }
+    ],
+    recruitment: [
+      {
+        heading: `🔥 ${shortName}`,
+        text: `${board} ने ${vacancyText} के लिए भर्ती सूचना जारी की है। योग्यता: ${qualification}।`
+      },
+      {
+        heading: `🏛️ विभाग एवं भर्ती सारांश`,
+        text: `संगठन: ${board} | पद संख्या: ${vacancyText} | कार्यक्षेत्र: ${state} | पोस्ट विवरण जांचें।`
+      },
+      {
+        heading: `📋 शैक्षणिक योग्यता व आयु सीमा`,
+        text: `आवश्यक योग्यता: ${qualification} | आयु सीमा में आरक्षित वर्गों को नियमानुसार छूट लागू।`
+      },
+      {
+        heading: `📅 अंतिम तिथि व वेतनमान`,
+        text: `आवेदन की अंतिम तिथि: ${lastDate} | वेतनमान: ${salary} | समय रहते फॉर्म भरें।`
+      },
+      {
+        heading: `⚡ 100% आधिकारिक आवेदन लिंक`,
+        text: `${shortName} का ऑफिशियल नोटिफिकेशन PDF व डायरेक्ट अप्लाई लिंक नीचे उपलब्ध है।`
+      }
+    ]
+  };
+
+  const chosen = templates[storyKind] || templates.recruitment;
+  return chosen.map((item, idx) => ({
+    heading: item.heading,
+    text: item.text,
+    image: slideImages[idx]
+  }));
+}
+
 async function generateWebStoryForLiveAlert(alertDoc) {
   try {
     if (!alertDoc || !alertDoc._id || !alertDoc.slug) {
@@ -322,11 +485,14 @@ async function generateWebStoryForLiveAlert(alertDoc) {
 
     // 2. Strict Qualification Filter (Crawl Budget Protection)
     const rawPriority = alertDoc.indexingPriority || calculateIndexingPriority(alertDoc.title, alertDoc.boardName, alertDoc.category);
-    
-    // Parse vacancy count from detailsText or title
-    const vacancyMatch = (alertDoc.detailsText || alertDoc.title || '').match(/(?:total vacancies|vacancies|posts?|कुल पद)[^\d\n]*(\d+[\d,]*)/i)
-      || (alertDoc.title || '').match(/\b(\d+)\s*(?:posts|पद|vacancies)\b/i);
-    const parsedVacancies = vacancyMatch ? parseInt(vacancyMatch[1].replace(/,/g, ''), 10) : 0;
+    const parsedMeta = parseJobMetadata(alertDoc);
+    const rawVacancyNum = parseInt(String(parsedMeta.vacancyCount || '').replace(/,/g, ''), 10) || 0;
+    const isLikelyYearNumber = rawVacancyNum >= 2020 && rawVacancyNum <= 2030;
+    const storyKind = detectStoryKind(alertDoc.title || '', alertDoc.category || '');
+    const parsedVacancies = (isLikelyYearNumber || storyKind === 'result' || storyKind === 'admit' || storyKind === 'answer_key')
+      ? 0
+      : rawVacancyNum;
+
     const isCurrentAffairs = alertDoc.category === 'Current Affairs';
     const isUrgent = rawPriority === 'URGENT';
     const isHighVacancy = parsedVacancies >= 50;
@@ -361,26 +527,15 @@ async function generateWebStoryForLiveAlert(alertDoc) {
       return null;
     }
 
-    // 5. Clean & Deduplicate Title
+    // 5. Clean & Deduplicate Title + Unique Category-Aware Discover Headline
     const cleanTitle = sanitizeAndDeduplicateTitle(alertDoc.title || 'Sarkari Job Notification 2026');
-    const board = (alertDoc.boardName && alertDoc.boardName !== 'Official Board') ? alertDoc.boardName : 'सरकारी विभाग';
-    const state = alertDoc.state || 'All India';
-    const lastDate = (alertDoc.lastDate && alertDoc.lastDate !== 'N/A') ? alertDoc.lastDate : 'जल्द घोषित होगी';
-    const vacancyBadge = parsedVacancies > 0 ? `${parsedVacancies}+` : 'विभिन्न';
-
-    // Format punchy Discover Headline
-    let discoverHeading = `🔥 ${board} बंपर भर्ती 2026`;
-    if (cleanTitle.toLowerCase().includes('admit card') || cleanTitle.toLowerCase().includes('hall ticket')) {
-      discoverHeading = `⚡ ${board} Admit Card 2026 जारी!`;
-    } else if (cleanTitle.toLowerCase().includes('result') || cleanTitle.toLowerCase().includes('score card')) {
-      discoverHeading = `📢 ${board} Result 2026 घोषित!`;
-    } else if (parsedVacancies > 0) {
-      discoverHeading = `🔥 ${board} ${parsedVacancies}+ पदों पर सीधी भर्ती!`;
-    }
-    const discoverStoryTitle = `${board} Bharti 2026: ${vacancyBadge} पदों पर आवेदन शुरू, Direct Notification Link`;
+    const board = (alertDoc.boardName && alertDoc.boardName !== 'Official Board') ? alertDoc.boardName : parsedMeta.board;
+    const state = parsedMeta.state || 'All India';
+    const lastDate = parsedMeta.lastDate || 'आधिकारिक सूचना अनुसार';
+    const discoverStoryTitle = buildUniqueLiveAlertStoryTitle(cleanTitle, storyKind, parsedVacancies);
 
     // Parse qualification summary
-    let qualification = '10वीं / 12वीं / स्नातक / संबंधित डिप्लोमा';
+    let qualification = parsedMeta.qualification || '10वीं / 12वीं / स्नातक / संबंधित डिप्लोमा';
     if (alertDoc.detailsText) {
       const qMatch = alertDoc.detailsText.match(/(?:qualification|योग्यता|eligibility)[^\n:]*[:\-]([^\n]+)/i);
       if (qMatch && qMatch[1].trim()) {
@@ -389,7 +544,7 @@ async function generateWebStoryForLiveAlert(alertDoc) {
     }
 
     // Parse pay scale / salary summary
-    let salary = 'नियमानुसार उत्कृष्ट 7th CPC वेतनमान';
+    let salary = 'नियमानुसार 7th CPC वेतनमान';
     if (alertDoc.detailsText) {
       const sMatch = alertDoc.detailsText.match(/(?:pay scale|salary|वेतनमान)[^\n:]*[:\-]([^\n]+)/i);
       if (sMatch && sMatch[1].trim()) {
@@ -397,54 +552,41 @@ async function generateWebStoryForLiveAlert(alertDoc) {
       }
     }
 
-    // 6. Source High-Quality Vertical (9:16) Background Image
-    let storyBgImage = null;
-    if (alertDoc.featuredImage && typeof alertDoc.featuredImage === 'string' && alertDoc.featuredImage.startsWith('http') && !alertDoc.featuredImage.includes('logo-og.webp')) {
-      storyBgImage = alertDoc.featuredImage;
-    } else if (alertDoc.imageUrl && typeof alertDoc.imageUrl === 'string' && alertDoc.imageUrl.startsWith('http')) {
-      storyBgImage = alertDoc.imageUrl;
-    }
+    // 6. Source 5 DISTINCT Vertical (9:16) Images via Unsplash CDN (zero Render bandwidth/API overhead)
+    const usedImages = new Set();
+    const slideImages = [];
+    const customHero = [alertDoc.featuredImage, alertDoc.imageUrl].find(
+      (img) => typeof img === 'string' && img.startsWith('http') && !img.includes('logo')
+    );
 
-    // If no specific high-res image found for the job, randomly select from fallbackBackgrounds
-    if (!storyBgImage) {
-      const randomIndex = Math.floor(Math.random() * fallbackBackgrounds.length);
-      storyBgImage = fallbackBackgrounds[randomIndex];
-    }
-
-    // 7. Assemble 5 High-Retention Slides (Consistent, high-res background with dark overlay)
-    const finalSlides = [
-      {
-        heading: discoverHeading,
-        text: `🔥 बंपर भर्ती जारी! कुल ${vacancyBadge} पद। ${qualification} पास उम्मीदवारों के लिए सरकारी नौकरी का सुनहरा अवसर।`,
-        image: storyBgImage
-      },
-      {
-        heading: `🏛️ विभाग एवं पद विवरण`,
-        text: `संगठन: ${board} | कुल पद: ${vacancyBadge} | कार्यक्षेत्र: ${state} | पद नाम व श्रेणीवार विवरण चेक करें।`,
-        image: storyBgImage
-      },
-      {
-        heading: `📋 शैक्षणिक योग्यता व आयु सीमा`,
-        text: `आवश्यक योग्यता: ${qualification} | आयु सीमा व आरक्षित वर्गों को नियमानुसार अधिकतम आयु में छूट लागू।`,
-        image: storyBgImage
-      },
-      {
-        heading: `📅 महत्वपूर्ण तिथियां व वेतनमान`,
-        text: `ऑनलाइन आवेदन की अंतिम तिथि: ${lastDate} | वेतनमान: ${salary} | अंतिम तारीख से पहले फॉर्म अवश्य भरें।`,
-        image: storyBgImage
-      },
-      {
-        heading: `⚡ 100% आधिकारिक आवेदन लिंक`,
-        text: `पूरी जानकारी, आधिकारिक नोटिफिकेशन PDF व ऑनलाइन आवेदन लिंक के लिए नीचे Swipe Up करें।`,
-        image: storyBgImage
+    for (let i = 0; i < 5; i++) {
+      let img;
+      if (i === 0 && customHero && !usedImages.has(customHero)) {
+        img = customHero;
+      } else {
+        img = getUniqueUnsplashImage(cleanTitle, i, usedImages);
       }
-    ];
+      usedImages.add(img);
+      slideImages.push(img);
+    }
+
+    // 7. Assemble 5 Category-Aware High-Retention Slides with 5 unique images
+    const finalSlides = buildCategoryAwareAlertSlides(storyKind, {
+      cleanTitle,
+      board,
+      state,
+      lastDate,
+      qualification,
+      salary,
+      parsedVacancies
+    }, slideImages);
 
     // 8. Create & Save WebStory Document
     const newStory = new WebStory({
       title: discoverStoryTitle,
       slug: alertDoc.slug,
       liveAlert: alertDoc._id,
+      posterImage: slideImages[0],
       slides: finalSlides,
       status: 'published',
       isPublished: true,
@@ -472,4 +614,13 @@ async function generateWebStoryForLiveAlert(alertDoc) {
   }
 }
 
-module.exports = { generateWebStoryForPost, generateWebStoryForLiveAlert, callAiJson, fetchPortraitImage, fallbackBackgrounds };
+module.exports = {
+  generateWebStoryForPost,
+  generateWebStoryForLiveAlert,
+  detectStoryKind,
+  buildUniqueLiveAlertStoryTitle,
+  buildCategoryAwareAlertSlides,
+  callAiJson,
+  fetchPortraitImage,
+  fallbackBackgrounds
+};
