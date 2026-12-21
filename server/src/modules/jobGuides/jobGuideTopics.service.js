@@ -99,22 +99,23 @@ async function isTopicAlreadyPublished(topicTitle) {
   const BlogPost = mongoose.model('BlogPost');
   const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
 
-  const cleanKeyword = topicTitle
-    .replace(/[^a-zA-Z0-9\s]/g, '')
+  const stopWords = new Set(['what', 'how', 'why', 'best', 'top', 'the', 'and', 'for', 'are', 'with', 'from', 'guide', 'complete', 'updated', '2025', '2026']);
+  const tokens = topicTitle
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .trim()
     .split(/\s+/)
-    .slice(0, 4)
-    .join(' ');
+    .filter(w => w.length >= 3 && !stopWords.has(w.toLowerCase()))
+    .slice(0, 4);
 
-  if (!cleanKeyword || cleanKeyword.length < 5) return false;
+  if (tokens.length === 0) return false;
+
+  const tokenConditions = tokens.map(t => ({
+    title: new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')
+  }));
 
   const existing = await BlogPost.findOne({
     createdAt: { $gte: ninetyDaysAgo },
-    $or: [
-      { title: new RegExp(cleanKeyword, 'i') },
-      { seoTitle: new RegExp(cleanKeyword, 'i') },
-      { focusKeyword: new RegExp(cleanKeyword, 'i') }
-    ]
+    $and: tokenConditions
   }).select('_id title slug').lean();
 
   return Boolean(existing);
@@ -122,54 +123,57 @@ async function isTopicAlreadyPublished(topicTitle) {
 
 /**
  * Discover the next high-value, un-published Job Guide topic
+ * Scans all intents before falling back to autocomplete, and returns null
+ * if all topics were recently published (never republish duplicate guides).
  * @param {'indian' | 'global'} targetRegion - 'indian' or 'global'
  */
 async function discoverNextJobGuideTopic(targetRegion = 'indian') {
   const region = targetRegion === 'global' ? 'global' : 'indian';
   const seedsByIntent = CURATED_JOB_SEEDS[region];
-  const intents = ['what', 'how', 'why', 'best'];
-  const randomIntent = intents[Math.floor(Math.random() * intents.length)];
-  const seedList = seedsByIntent[randomIntent] || seedsByIntent.what;
+  const intents = ['what', 'how', 'why', 'best'].sort(() => Math.random() - 0.5);
 
-  // 1. First priority: Pick a fresh seed topic that hasn't been published recently
-  const shuffledSeeds = [...seedList].sort(() => Math.random() - 0.5);
-  for (const seed of shuffledSeeds) {
-    const alreadyDone = await isTopicAlreadyPublished(seed);
-    if (!alreadyDone) {
-      return {
-        topic: seed,
-        intent: randomIntent.toUpperCase(),
-        region: region
-      };
+  // 1. Check ALL intents for an unpublished curated seed topic
+  for (const intent of intents) {
+    const seedList = seedsByIntent[intent] || [];
+    const shuffledSeeds = [...seedList].sort(() => Math.random() - 0.5);
+    for (const seed of shuffledSeeds) {
+      const alreadyDone = await isTopicAlreadyPublished(seed);
+      if (!alreadyDone) {
+        return {
+          topic: seed,
+          intent: intent.toUpperCase(),
+          region: region
+        };
+      }
     }
   }
 
-  // 2. Second priority: Query Google Autocomplete for fresh live suggestions
-  const seedPrefix = region === 'indian' 
-    ? `sarkari job ${randomIntent}` 
-    : `government jobs ${randomIntent}`;
-    
-  const liveSuggestions = await fetchGoogleAutocompleteQueries(seedPrefix);
-  for (const suggestion of liveSuggestions) {
-    const capitalized = suggestion.charAt(0).toUpperCase() + suggestion.slice(1);
-    const candidateTopic = `${capitalized} (Complete 2026 Guide)`;
-    const alreadyDone = await isTopicAlreadyPublished(candidateTopic);
-    if (!alreadyDone) {
-      return {
-        topic: candidateTopic,
-        intent: randomIntent.toUpperCase(),
-        region: region
-      };
+  // 2. Second priority: Query Google Autocomplete across intents for complete queries
+  for (const intent of intents) {
+    const seedPrefix = region === 'indian'
+      ? `sarkari job ${intent}`
+      : `government jobs ${intent}`;
+
+    const liveSuggestions = await fetchGoogleAutocompleteQueries(seedPrefix);
+    for (const suggestion of liveSuggestions) {
+      const clean = suggestion.trim();
+      if (clean.split(/\s+/).length < 5) continue;
+      if (/\b(what|are|is|how|why|to|for|in|of)\s*$/i.test(clean)) continue;
+      const capitalized = clean.charAt(0).toUpperCase() + clean.slice(1);
+      const candidateTopic = `${capitalized} (Complete 2026 Guide)`;
+      const alreadyDone = await isTopicAlreadyPublished(candidateTopic);
+      if (!alreadyDone) {
+        return {
+          topic: candidateTopic,
+          intent: intent.toUpperCase(),
+          region: region
+        };
+      }
     }
   }
 
-  // 3. Fallback: Add year variant to ensure continuous publication
-  const fallbackBase = shuffledSeeds[0] || 'Government Jobs Eligibility & Career Guide';
-  return {
-    topic: `${fallbackBase.replace(/\(2026.*?\)/i, '').trim()} (Updated 2026 Guide)`,
-    intent: randomIntent.toUpperCase(),
-    region: region
-  };
+  // 3. Do NOT force-republish already-published guides as duplicates
+  return null;
 }
 
 module.exports = {

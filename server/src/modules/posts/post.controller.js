@@ -679,9 +679,9 @@ function isValidSitemapUrl(urlStr) {
   return true;
 }
 
-const SITEMAP_CACHE_TTL_MS = 5 * 60 * 1000;
-let cachedMainSitemap = { xml: '', expiresAt: 0 };
-let cachedWebStoriesSitemap = { xml: '', expiresAt: 0 };
+const SITEMAP_CACHE_TTL_MS = 15 * 60 * 1000;
+let cachedMainSitemap = { xml: '', expiresAt: 0, inFlight: null };
+let cachedWebStoriesSitemap = { xml: '', expiresAt: 0, inFlight: null };
 
 function formatSitemapEntry(loc, lastmod, changefreq = 'daily', priority = '0.8', seenUrls = null) {
   if (!isValidSitemapUrl(loc)) return '';
@@ -692,245 +692,247 @@ function formatSitemapEntry(loc, lastmod, changefreq = 'daily', priority = '0.8'
   return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
 }
 
+async function getSitemapXmlWithSwr(cacheState, buildFn) {
+  const now = Date.now();
+  if (cacheState.xml && now < cacheState.expiresAt) {
+    return cacheState.xml;
+  }
+
+  const triggerRefresh = () => {
+    if (!cacheState.inFlight) {
+      cacheState.inFlight = Promise.resolve()
+        .then(buildFn)
+        .then((result) => {
+          if (result && result.cacheable && result.xml) {
+            cacheState.xml = result.xml;
+            cacheState.expiresAt = Date.now() + SITEMAP_CACHE_TTL_MS;
+          }
+          return result?.xml || '';
+        })
+        .catch((err) => {
+          console.warn('[Sitemap] Background/cold rebuild error:', err.message);
+          return cacheState.xml || '';
+        })
+        .finally(() => {
+          cacheState.inFlight = null;
+        });
+    }
+    return cacheState.inFlight;
+  };
+
+  // Serve warm stale XML immediately (< 2ms) while refreshing in background so Googlebot never times out
+  if (cacheState.xml) {
+    triggerRefresh();
+    return cacheState.xml;
+  }
+
+  return triggerRefresh();
+}
+
+async function buildMainSitemapXml() {
+  const seenUrls = new Set();
+  const { normalizeCanonicalUrl } = require('../../shared/utils/urlUtils');
+  const homeMod = new Date().toISOString();
+
+  const baseStaticPages = [
+    '/india/sarkari-jobs',
+    '/about', '/contact', '/privacy', '/terms',
+    '/global-jobs', '/global-news'
+  ];
+
+  let countryHubs = ['IN', 'US', 'AE', 'GB', 'CA', 'AU', 'SA', 'DE'];
+  const isDbConnected = mongoose.connection && mongoose.connection.readyState === 1;
+
+  let posts = [];
+  let categories = [];
+  let stories = [];
+  let liveAlerts = [];
+  let caPosts = [];
+  let globalJobs = [];
+
+  if (isDbConnected) {
+    const GlobalJob = require('../globalJobs/globalJob.model');
+    const WebStory = mongoose.model('WebStory');
+    const LiveAlert = require('../liveAlerts/liveAlert.model');
+    const CurrentAffairs = require('../currentAffairs/currentAffairs.model');
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    const results = await Promise.allSettled([
+      GlobalJob.distinct('countryCode'),
+      BlogPost.find({
+        status: 'published',
+        isIndexable: { $ne: false },
+        isGlobal: { $ne: true },
+        category: { $regex: /job|sarkari|exam|result|recruitment/i },
+        slug: { $exists: true, $type: 'string', $ne: '' }
+      })
+        .select('title canonicalUrl category slug updatedAt publishedAt createdAt indexingPriority')
+        .lean(),
+      BlogPost.distinct('category', {
+        status: 'published',
+        category: { $regex: /job|sarkari|exam|result|recruitment/i }
+      }),
+      WebStory.find({
+        status: 'published',
+        slug: { $exists: true, $type: 'string', $ne: '' }
+      })
+        .select('slug updatedAt')
+        .sort({ updatedAt: -1 })
+        .lean(),
+      LiveAlert.find({
+        status: { $in: ['active', 'published'] },
+        isIndexable: { $ne: false },
+        isGlobal: { $ne: true },
+        title: { $exists: true, $ne: '' }
+      })
+        .select('_id slug title boardName category state updatedAt parsedPostDate createdAt indexingPriority')
+        .sort({ parsedPostDate: -1, createdAt: -1 })
+        .limit(1500)
+        .lean(),
+      CurrentAffairs.find({
+        status: 'published',
+        slug: { $exists: true, $type: 'string', $ne: '' },
+        $or: [
+          { publishDate: { $gte: sevenDaysAgo } },
+          { createdAt: { $gte: sevenDaysAgo } }
+        ]
+      })
+        .select('slug publishDate updatedAt')
+        .sort({ publishDate: -1 })
+        .limit(100)
+        .lean(),
+      GlobalJob.find({
+        isIndexable: true,
+        isGlobal: false,
+        $or: [
+          { applicationDeadline: { $exists: false } },
+          { applicationDeadline: { $gte: now } }
+        ]
+      })
+        .select('officialReferenceId createdAt updatedAt')
+        .sort({ createdAt: -1 })
+        .limit(350)
+        .lean()
+    ]);
+
+    if (results[0].status === 'fulfilled' && results[0].value?.length > 0) {
+      countryHubs = Array.from(new Set([...countryHubs, ...results[0].value]));
+    }
+    posts = results[1].status === 'fulfilled' ? (results[1].value || []) : [];
+    categories = results[2].status === 'fulfilled' ? (results[2].value || []) : [];
+    stories = results[3].status === 'fulfilled' ? (results[3].value || []) : [];
+    liveAlerts = results[4].status === 'fulfilled' ? (results[4].value || []) : [];
+    caPosts = results[5].status === 'fulfilled' ? (results[5].value || []) : [];
+    globalJobs = results[6].status === 'fulfilled' ? (results[6].value || []) : [];
+  }
+
+  const priorityWeightMap = { URGENT: 3, NORMAL: 2, LOW: 1 };
+  const priorityTagMap = { URGENT: '1.0', NORMAL: '0.8', LOW: '0.5' };
+  const { calculateIndexingPriority } = require('../seo/seoAutomation.hook');
+  const { sanitizeJobSlug } = require('../../shared/utils/jobSeoOptimizer');
+
+  const homeEntry = formatSitemapEntry('https://www.digitalhomeblog.in', homeMod, 'hourly', '1.0', seenUrls);
+  const blogEntry = formatSitemapEntry('https://www.digitalhomeblog.in/blog', homeMod, 'daily', '0.9', seenUrls);
+
+  const staticPages = [
+    ...baseStaticPages.map(p => {
+      const priority = p.includes('sarkari') || p.includes('global-jobs') ? '0.9' : '0.8';
+      return formatSitemapEntry(normalizeCanonicalUrl(p), homeMod, 'daily', priority, seenUrls);
+    }),
+    ...countryHubs.map(c => formatSitemapEntry(normalizeCanonicalUrl(`/global-jobs/${c}`), homeMod, 'daily', '0.9', seenUrls))
+  ].join('');
+
+  const categoryUrls = categories
+    .filter(Boolean)
+    .map((cat) => formatSitemapEntry(normalizeCanonicalUrl(`/category/${catUrlSlug(cat)}`), homeMod, 'daily', '0.7', seenUrls))
+    .join('');
+
+  posts.sort((a, b) => {
+    const prioA = a.indexingPriority || calculateIndexingPriority(a.title, '', a.category);
+    const prioB = b.indexingPriority || calculateIndexingPriority(b.title, '', b.category);
+    const weightA = priorityWeightMap[prioA] || 2;
+    const weightB = priorityWeightMap[prioB] || 2;
+    if (weightB !== weightA) return weightB - weightA;
+
+    const dateA = new Date(a.updatedAt || a.publishedAt || a.createdAt || 0).getTime();
+    const dateB = new Date(b.updatedAt || b.publishedAt || b.createdAt || 0).getTime();
+    return dateB - dateA;
+  });
+
+  const urls = posts
+    .filter(p => p.slug && p.category)
+    .map((post) => {
+      const prio = post.indexingPriority || calculateIndexingPriority(post.title, '', post.category);
+      const priorityTag = priorityTagMap[prio] || '0.8';
+      const canonical = normalizeCanonicalUrl(post.canonicalUrl || postUrl(post));
+      const lastmod = post.updatedAt ? new Date(post.updatedAt).toISOString() : (post.publishedAt ? new Date(post.publishedAt).toISOString() : new Date().toISOString());
+      return formatSitemapEntry(canonical, lastmod, 'weekly', priorityTag, seenUrls);
+    })
+    .join('');
+
+  liveAlerts.sort((a, b) => {
+    const prioA = a.indexingPriority || calculateIndexingPriority(a.title, a.boardName, a.category);
+    const prioB = b.indexingPriority || calculateIndexingPriority(b.title, b.boardName, b.category);
+    const weightA = priorityWeightMap[prioA] || 2;
+    const weightB = priorityWeightMap[prioB] || 2;
+    if (weightB !== weightA) return weightB - weightA;
+
+    const dateA = new Date(a.updatedAt || a.parsedPostDate || a.createdAt || 0).getTime();
+    const dateB = new Date(b.updatedAt || b.parsedPostDate || b.createdAt || 0).getTime();
+    return dateB - dateA;
+  });
+
+  const liveAlertUrls = liveAlerts
+    .slice(0, 1000)
+    .map((a) => {
+      const cleanSlug = a.slug || sanitizeJobSlug(a.title, a.boardName, a._id ? a._id.toString() : '');
+      // Strictly exclude raw 24-character hexadecimal MongoDB ObjectIds from sitemap.xml
+      if (!cleanSlug || /^[0-9a-fA-F]{24}$/.test(cleanSlug)) return '';
+      const prio = a.indexingPriority || calculateIndexingPriority(a.title, a.boardName, a.category);
+      const priorityTag = priorityTagMap[prio] || '0.8';
+      const lastmod = a.updatedAt ? new Date(a.updatedAt).toISOString() : (a.parsedPostDate ? new Date(a.parsedPostDate).toISOString() : new Date(a.createdAt).toISOString());
+      return formatSitemapEntry(`https://www.digitalhomeblog.in/india/sarkari-jobs/${cleanSlug}`, lastmod, 'daily', priorityTag, seenUrls);
+    })
+    .filter(Boolean)
+    .join('');
+
+  let caUrls = '';
+  if (isDbConnected) {
+    caUrls = formatSitemapEntry('https://www.digitalhomeblog.in/current-affairs', homeMod, 'daily', '0.95', seenUrls);
+    caUrls += caPosts
+      .filter(c => c.slug && !/^[0-9a-fA-F]{24}$/.test(c.slug))
+      .map((ca) => {
+        const lastmod = ca.updatedAt ? new Date(ca.updatedAt).toISOString() : (ca.publishDate ? new Date(ca.publishDate).toISOString() : new Date().toISOString());
+        return formatSitemapEntry(normalizeCanonicalUrl(`/current-affairs/${ca.slug}`), lastmod, 'daily', '0.9', seenUrls);
+      })
+      .join('');
+  }
+
+  const storyUrls = stories
+    .filter(s => s.slug)
+    .map((story) => {
+      const lastmod = story.updatedAt ? new Date(story.updatedAt).toISOString() : new Date().toISOString();
+      return formatSitemapEntry(normalizeCanonicalUrl(`/web-stories/${story.slug}`), lastmod, 'weekly', '0.8', seenUrls);
+    })
+    .join('');
+
+  const globalJobUrls = globalJobs
+    .map((j) => {
+      const ref = j.officialReferenceId || j._id;
+      const lastmod = j.updatedAt ? new Date(j.updatedAt).toISOString() : new Date(j.createdAt).toISOString();
+      return formatSitemapEntry(`https://www.digitalhomeblog.in/global-jobs/view/${encodeURIComponent(ref)}`, lastmod, 'weekly', '0.9', seenUrls);
+    })
+    .join('');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${homeEntry}${blogEntry}${staticPages}${categoryUrls}${urls}${liveAlertUrls}${caUrls}${storyUrls}${globalJobUrls}</urlset>`;
+  return { xml, cacheable: isDbConnected };
+}
+
 async function sitemap(req, res) {
   try {
-    // Serve cached sitemap within 5 minutes so Googlebot never hits timeouts
     res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-    if (cachedMainSitemap.xml && Date.now() < cachedMainSitemap.expiresAt) {
-      res.type('application/xml');
-      return res.send(cachedMainSitemap.xml);
-    }
-
-    const seenUrls = new Set();
-    const { normalizeCanonicalUrl } = require('../../shared/utils/urlUtils');
-    const homeMod = new Date().toISOString();
-
-    // 1. Strictly INDEXABLE static pages & International Country Hubs for all active nations
-    const baseStaticPages = [
-      '/india/sarkari-jobs',
-      '/about', '/contact', '/privacy', '/terms',
-      '/global-jobs', '/global-news'
-    ];
-
-    let countryHubs = ['IN', 'US', 'AE', 'GB', 'CA', 'AU', 'SA', 'DE'];
-    const isDbConnected = mongoose.connection && mongoose.connection.readyState === 1;
-
-    if (isDbConnected) {
-      try {
-        const GlobalJob = require('../globalJobs/globalJob.model');
-        const activeCountryCodes = await GlobalJob.distinct('countryCode');
-        if (activeCountryCodes && activeCountryCodes.length > 0) {
-          countryHubs = Array.from(new Set([...countryHubs, ...activeCountryCodes]));
-        }
-      } catch (cErr) {}
-    }
-
-    const staticPages = [
-      ...baseStaticPages.map(p => {
-        const priority = p.includes('sarkari') || p.includes('global-jobs') ? '0.9' : '0.8';
-        return formatSitemapEntry(normalizeCanonicalUrl(p), homeMod, 'daily', priority, seenUrls);
-      }),
-      ...countryHubs.map(c => formatSitemapEntry(normalizeCanonicalUrl(`/global-jobs/${c}`), homeMod, 'daily', '0.9', seenUrls))
-    ].join('');
-
-    let urls = '';
-    let categoryUrls = '';
-    let storyUrls = '';
-    let liveAlertUrls = '';
-    let caUrls = '';
-    let globalJobUrls = '';
-
-    if (isDbConnected) {
-      // 2. Published Sarkari Job articles
-      // 2. Published Sarkari Job articles (Priority Tier Sorted)
-      const priorityWeightMap = { URGENT: 3, NORMAL: 2, LOW: 1 };
-      const priorityTagMap = { URGENT: '1.0', NORMAL: '0.8', LOW: '0.5' };
-      const { calculateIndexingPriority } = require('../seo/seoAutomation.hook');
-
-      try {
-        const posts = await BlogPost.find({ 
-          status: 'published',
-          isIndexable: { $ne: false },
-          isGlobal: { $ne: true },
-          category: { $regex: /job|sarkari|exam|result|recruitment/i },
-          slug: { $exists: true, $type: 'string', $ne: '' }
-        })
-          .select('title canonicalUrl category slug updatedAt publishedAt createdAt indexingPriority')
-          .lean();
-
-        posts.sort((a, b) => {
-          const prioA = a.indexingPriority || calculateIndexingPriority(a.title, '', a.category);
-          const prioB = b.indexingPriority || calculateIndexingPriority(b.title, '', b.category);
-          const weightA = priorityWeightMap[prioA] || 2;
-          const weightB = priorityWeightMap[prioB] || 2;
-          if (weightB !== weightA) return weightB - weightA;
-
-          const dateA = new Date(a.updatedAt || a.publishedAt || a.createdAt || 0).getTime();
-          const dateB = new Date(b.updatedAt || b.publishedAt || b.createdAt || 0).getTime();
-          return dateB - dateA;
-        });
-
-        urls = posts
-          .filter(p => p.slug && p.category)
-          .map((post) => {
-            const prio = post.indexingPriority || calculateIndexingPriority(post.title, '', post.category);
-            const priorityTag = priorityTagMap[prio] || '0.8';
-            const canonical = normalizeCanonicalUrl(post.canonicalUrl || postUrl(post));
-            const lastmod = post.updatedAt ? new Date(post.updatedAt).toISOString() : (post.publishedAt ? new Date(post.publishedAt).toISOString() : new Date().toISOString());
-            return formatSitemapEntry(canonical, lastmod, 'weekly', priorityTag, seenUrls);
-          })
-          .join('');
-      } catch (postErr) {
-        console.warn('[Sitemap] Failed to query posts:', postErr.message);
-      }
-
-      // 3. Category Hubs (only job-related, no tags)
-      try {
-        const categories = await BlogPost.distinct('category', { 
-          status: 'published',
-          category: { $regex: /job|sarkari|exam|result|recruitment/i }
-        });
-        categoryUrls = categories
-          .filter(Boolean)
-          .map((cat) => {
-            return formatSitemapEntry(normalizeCanonicalUrl(`/category/${catUrlSlug(cat)}`), homeMod, 'daily', '0.7', seenUrls);
-          })
-          .join('');
-      } catch (catErr) {
-        console.warn('[Sitemap] Failed to query categories:', catErr.message);
-      }
-
-      // 4. Published Web Stories
-      try {
-        const WebStory = mongoose.model('WebStory');
-        const stories = await WebStory.find({ 
-          status: 'published',
-          slug: { $exists: true, $type: 'string', $ne: '' }
-        })
-          .select('slug updatedAt')
-          .sort({ updatedAt: -1 })
-          .lean();
-        storyUrls = stories
-          .filter(s => s.slug)
-          .map((story) => {
-            const lastmod = story.updatedAt ? new Date(story.updatedAt).toISOString() : new Date().toISOString();
-            return formatSitemapEntry(normalizeCanonicalUrl(`/web-stories/${story.slug}`), lastmod, 'weekly', '0.8', seenUrls);
-          })
-          .join('');
-      } catch (storyErr) {
-        console.warn('[Sitemap] Failed to append Web Stories:', storyErr.message);
-      }
-
-      // 5. Active Indian Sarkari Live Alerts (Tier 1 URGENT at top with 1.0, Tier 2 with 0.8, Tier 3 with 0.5)
-      try {
-        const LiveAlert = require('../liveAlerts/liveAlert.model');
-        const { sanitizeJobSlug } = require('../../shared/utils/jobSeoOptimizer');
-        const liveAlerts = await LiveAlert.find({ 
-          status: { $in: ['active', 'published'] },
-          isIndexable: { $ne: false },
-          isGlobal: { $ne: true },
-          title: { $exists: true, $ne: '' }
-        })
-          .select('_id slug title boardName category state updatedAt parsedPostDate createdAt indexingPriority')
-          .sort({ parsedPostDate: -1, createdAt: -1 })
-          .limit(1500)
-          .lean();
-
-        liveAlerts.sort((a, b) => {
-          const prioA = a.indexingPriority || calculateIndexingPriority(a.title, a.boardName, a.category);
-          const prioB = b.indexingPriority || calculateIndexingPriority(b.title, b.boardName, b.category);
-          const weightA = priorityWeightMap[prioA] || 2;
-          const weightB = priorityWeightMap[prioB] || 2;
-          if (weightB !== weightA) return weightB - weightA;
-
-          const dateA = new Date(a.updatedAt || a.parsedPostDate || a.createdAt || 0).getTime();
-          const dateB = new Date(b.updatedAt || b.parsedPostDate || b.createdAt || 0).getTime();
-          return dateB - dateA;
-        });
-
-        liveAlertUrls = liveAlerts
-          .slice(0, 1000)
-          .map((a) => {
-            const cleanSlug = a.slug || sanitizeJobSlug(a.title, a.boardName, a._id ? a._id.toString() : '');
-            // Strictly exclude raw 24-character hexadecimal MongoDB ObjectIds from sitemap.xml
-            if (!cleanSlug || /^[0-9a-fA-F]{24}$/.test(cleanSlug)) return '';
-            const prio = a.indexingPriority || calculateIndexingPriority(a.title, a.boardName, a.category);
-            const priorityTag = priorityTagMap[prio] || '0.8';
-            const lastmod = a.updatedAt ? new Date(a.updatedAt).toISOString() : (a.parsedPostDate ? new Date(a.parsedPostDate).toISOString() : new Date(a.createdAt).toISOString());
-            return formatSitemapEntry(`https://www.digitalhomeblog.in/india/sarkari-jobs/${cleanSlug}`, lastmod, 'daily', priorityTag, seenUrls);
-          })
-          .filter(Boolean)
-          .join('');
-      } catch (alertErr) {
-        console.warn('[Sitemap] Failed to append Live Alerts:', alertErr.message);
-      }
-
-      // 6. Published Daily Current Affairs (Strictly recent indexable items within last 7 days)
-      try {
-        const CurrentAffairs = require('../currentAffairs/currentAffairs.model');
-        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-        const sevenDaysAgo = new Date(Date.now() - SEVEN_DAYS_MS);
-        const caPosts = await CurrentAffairs.find({
-          status: 'published',
-          slug: { $exists: true, $type: 'string', $ne: '' },
-          $or: [
-            { publishDate: { $gte: sevenDaysAgo } },
-            { createdAt: { $gte: sevenDaysAgo } }
-          ]
-        })
-          .select('slug publishDate updatedAt')
-          .sort({ publishDate: -1 })
-          .limit(100)
-          .lean();
-
-        caUrls = formatSitemapEntry('https://www.digitalhomeblog.in/current-affairs', homeMod, 'daily', '0.95', seenUrls);
-        caUrls += caPosts
-          .filter(c => c.slug && !/^[0-9a-fA-F]{24}$/.test(c.slug))
-          .map((ca) => {
-            const lastmod = ca.updatedAt ? new Date(ca.updatedAt).toISOString() : (ca.publishDate ? new Date(ca.publishDate).toISOString() : new Date().toISOString());
-            return formatSitemapEntry(normalizeCanonicalUrl(`/current-affairs/${ca.slug}`), lastmod, 'daily', '0.9', seenUrls);
-          })
-          .join('');
-      } catch (caErr) {
-        console.warn('[Sitemap] Failed to append Current Affairs:', caErr.message);
-      }
-
-      // 7. Verified Global Government Vacancies (Strictly filter out non-indexable/global jobs)
-      try {
-        const GlobalJob = require('../globalJobs/globalJob.model');
-        const now = new Date();
-        const globalJobs = await GlobalJob.find({
-          isIndexable: true,
-          isGlobal: false,
-          $or: [
-            { applicationDeadline: { $exists: false } },
-            { applicationDeadline: { $gte: now } }
-          ]
-        })
-          .select('officialReferenceId createdAt updatedAt')
-          .sort({ createdAt: -1 })
-          .limit(350)
-          .lean();
-
-        globalJobUrls = globalJobs
-          .map((j) => {
-            const ref = j.officialReferenceId || j._id;
-            const lastmod = j.updatedAt ? new Date(j.updatedAt).toISOString() : new Date(j.createdAt).toISOString();
-            return formatSitemapEntry(`https://www.digitalhomeblog.in/global-jobs/view/${encodeURIComponent(ref)}`, lastmod, 'weekly', '0.9', seenUrls);
-          })
-          .join('');
-      } catch (jobErr) {
-        console.warn('[Sitemap] Failed to append Global Jobs:', jobErr.message);
-      }
-    }
-
-    const homeEntry = formatSitemapEntry('https://www.digitalhomeblog.in', homeMod, 'hourly', '1.0', seenUrls);
-    const blogEntry = formatSitemapEntry('https://www.digitalhomeblog.in/blog', homeMod, 'daily', '0.9', seenUrls);
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${homeEntry}${blogEntry}${staticPages}${categoryUrls}${urls}${liveAlertUrls}${caUrls}${storyUrls}${globalJobUrls}</urlset>`;
-    if (isDbConnected) {
-      cachedMainSitemap = { xml, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
-    }
+    const xml = await getSitemapXmlWithSwr(cachedMainSitemap, buildMainSitemapXml);
     res.type('application/xml');
     return res.send(xml);
   } catch (err) {
@@ -975,16 +977,11 @@ Sitemap: https://www.digitalhomeblog.in/web-stories-sitemap.xml
 `);
 }
 
-async function webStoriesSitemap(req, res) {
-  try {
-    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-    if (cachedWebStoriesSitemap.xml && Date.now() < cachedWebStoriesSitemap.expiresAt) {
-      res.type('application/xml');
-      return res.send(cachedWebStoriesSitemap.xml);
-    }
-
-    let storyUrls = '';
-    const seenStories = new Set();
+async function buildWebStoriesSitemapXml() {
+  const seenStories = new Set();
+  const isDbConnected = mongoose.connection && mongoose.connection.readyState === 1;
+  let storyUrls = '';
+  if (isDbConnected) {
     const WebStory = mongoose.models.WebStory || mongoose.model('WebStory');
     const stories = await WebStory.find({
       status: 'published',
@@ -1007,9 +1004,15 @@ async function webStoriesSitemap(req, res) {
       })
       .filter(Boolean)
       .join('');
+  }
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${storyUrls}</urlset>`;
+  return { xml, cacheable: isDbConnected };
+}
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${storyUrls}</urlset>`;
-    cachedWebStoriesSitemap = { xml, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
+async function webStoriesSitemap(req, res) {
+  try {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    const xml = await getSitemapXmlWithSwr(cachedWebStoriesSitemap, buildWebStoriesSitemapXml);
     res.type('application/xml');
     return res.send(xml);
   } catch (err) {
@@ -1465,6 +1468,13 @@ async function boostPostWithGSC(req, res) {
   }
 }
 
+async function warmSitemaps() {
+  await Promise.allSettled([
+    getSitemapXmlWithSwr(cachedMainSitemap, buildMainSitemapXml),
+    getSitemapXmlWithSwr(cachedWebStoriesSitemap, buildWebStoriesSitemapXml)
+  ]);
+}
+
 module.exports = {
   listPublishedPosts,
   listAdminPosts,
@@ -1477,6 +1487,7 @@ module.exports = {
   siteMeta,
   sitemap,
   webStoriesSitemap,
+  warmSitemaps,
   robots,
   rssFeed,
   searchPosts,

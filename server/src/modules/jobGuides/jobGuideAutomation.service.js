@@ -92,8 +92,13 @@ async function publishAutomatedJobGuide(targetRegion = 'indian', manualTopic = n
   let topicMeta = { region, intent: 'GUIDE' };
 
   if (!selectedTopic) {
-    topicMeta = await discoverNextJobGuideTopic(region);
-    selectedTopic = topicMeta.topic;
+    const discovered = await discoverNextJobGuideTopic(region);
+    if (!discovered || !discovered.topic) {
+      console.log(`[JobGuide Auto] All curated topics for "${region}" were published within 90 days. Skipping duplicate guide.`);
+      return null;
+    }
+    topicMeta = discovered;
+    selectedTopic = discovered.topic;
   }
 
   console.log(`[JobGuide Auto] Selected topic: "${selectedTopic}" [Intent: ${topicMeta.intent}]`);

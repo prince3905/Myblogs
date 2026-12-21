@@ -47,6 +47,14 @@ async function start() {
         console.warn('[Cache] Pre-warm failed:', err.message);
       });
     }
+    setTimeout(() => {
+      try {
+        const { warmSitemaps } = require('./modules/posts/post.controller');
+        warmSitemaps().then(() => {
+          console.log('[Cache] Pre-warmed main & Web Stories sitemaps (Instant XML ready).');
+        }).catch(() => {});
+      } catch (smErr) {}
+    }, 3000);
   });
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
