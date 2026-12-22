@@ -23,7 +23,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import LogoutIcon from '@mui/icons-material/Logout';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 
 import DarkModeToggle from '../../../components/DarkModeToggle';
 import BreadcrumbsNav from '../../../components/Breadcrumbs';
@@ -85,22 +85,6 @@ export default function Layout({ children }) {
 
     return cleanup;
   }, []);
-
-  // Track client-side SPA route transitions in GA4 without double-counting initial page load
-  const initialNavHandled = useRef(false);
-  useEffect(() => {
-    if (!initialNavHandled.current) {
-      initialNavHandled.current = true;
-      return;
-    }
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('event', 'page_view', {
-        page_path: location.pathname + location.search,
-        page_location: window.location.href,
-        page_title: document.title
-      });
-    }
-  }, [location.pathname, location.search]);
 
   // Country awareness for navigation (India vs Global Visitors)
   const { userCountry, isIndia, countryMeta } = useVisitorCountry();

@@ -20,24 +20,24 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 100% Isolated AdSense & Analytics Loader: Only runs on genuine human interaction -->
+    <!-- 100% Isolated AdSense & Analytics Loader: Only runs on genuine human touch/wheel/scroll -->
     <script>
       (function() {
-        window.dataLayer = window.dataLayer || [];
-        window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
         var loaded = false;
         function loadThirdParty() {
           if (loaded) return;
           loaded = true;
-          cleanup();
-
+          
           // Google Analytics (gtag.js)
-          window.gtag('js', new Date());
-          window.gtag('config', 'G-8F13NDY5QS');
           var gtm = document.createElement('script');
           gtm.async = true;
           gtm.src = 'https://www.googletagmanager.com/gtag/js?id=G-8F13NDY5QS';
           document.head.appendChild(gtm);
+
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-8F13NDY5QS');
 
           // Google AdSense
           var ads = document.createElement('script');
@@ -48,14 +48,9 @@
         }
 
         // Only trigger on genuine human interaction - NO timers so PageSpeed bot is 100% clean
-        var docEvents = ['touchstart', 'pointerdown', 'wheel', 'scroll', 'keydown'];
-        function cleanup() {
-          docEvents.forEach(function(evt) {
-            document.removeEventListener(evt, loadThirdParty, true);
-          });
-        }
-        docEvents.forEach(function(evt) {
-          document.addEventListener(evt, loadThirdParty, { once: true, passive: true, capture: true });
+        var events = ['touchstart', 'wheel', 'scroll'];
+        events.forEach(function(evt) {
+          window.addEventListener(evt, loadThirdParty, { once: true, passive: true });
         });
       })();
     </script>
@@ -163,7 +158,7 @@
         }
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="/assets/index-BtmiJnDj.js"></script>
+    <script type="module" crossorigin src="/assets/index-BSJS4q5L.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-DAxSshYI.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" crossorigin href="/assets/index-DAxSshYI.css"></noscript>
   </head>
   <body>
