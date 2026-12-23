@@ -23,7 +23,7 @@ import Seo from '../components/Seo';
 import AdSlot from '../../../components/AdSlot';
 import { request } from '../../../shared/lib/api';
 import { applyFullWebsiteTranslation, ALL_LANGUAGES } from '../../../components/GlobalLanguagePicker';
-import { MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX, getModalHeaderScrollProps } from '../../../shared/lib/modalScroll';
+import { MODAL_DIALOG_SCROLL_PROPS, MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX } from '../../../shared/lib/modalScroll';
 import { SOVEREIGN_COUNTRIES_195, getCountryByCode } from '../data/sovereignCountries195';
 import { getCountrySeoMeta, buildHreflangMatrix } from '../data/countrySeoConfig';
 
@@ -1651,7 +1651,7 @@ export default function GlobalGovJobsPage() {
         onClose={closeJobModal}
         maxWidth="md"
         fullWidth
-        scroll="paper"
+        {...MODAL_DIALOG_SCROLL_PROPS}
         PaperProps={{
           sx: {
             bgcolor: '#0B0F19 !important',
@@ -1661,8 +1661,6 @@ export default function GlobalGovJobsPage() {
             border: '1px solid #334155',
             boxShadow: '0 30px 60px -12px rgba(0, 0, 0, 0.9)',
             color: '#F8FAFC',
-            margin: { xs: '8px auto', sm: '20px auto' },
-            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
             ...MODAL_PAPER_SCROLL_SX
           }
         }}
@@ -1671,7 +1669,6 @@ export default function GlobalGovJobsPage() {
           <>
             {/* Modal Header */}
             <DialogTitle
-              {...getModalHeaderScrollProps('global-gov-job-modal-content')}
               sx={{
               p: { xs: 1.5, sm: 2.2 },
               bgcolor: '#0F172A !important',
@@ -1680,8 +1677,8 @@ export default function GlobalGovJobsPage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              zIndex: 30,
-              flexShrink: 0
+              borderTopLeftRadius: { xs: '16px', sm: '24px' },
+              borderTopRightRadius: { xs: '16px', sm: '24px' }
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <Box sx={{
@@ -2176,7 +2173,7 @@ export default function GlobalGovJobsPage() {
         onClose={() => setCountryPickerOpen(false)}
         maxWidth="md"
         fullWidth
-        scroll="paper"
+        {...MODAL_DIALOG_SCROLL_PROPS}
         PaperProps={{
           sx: {
             bgcolor: '#0F172A !important',
@@ -2185,15 +2182,11 @@ export default function GlobalGovJobsPage() {
             border: '1px solid #334155',
             color: '#F8FAFC',
             p: 0,
-            margin: { xs: '8px auto', sm: '20px auto' },
-            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
-            ...MODAL_PAPER_SCROLL_SX,
-            maxHeight: { xs: 'calc(100dvh - 16px)', sm: '85vh' }
+            ...MODAL_PAPER_SCROLL_SX
           }
         }}
       >
         <DialogTitle
-          {...getModalHeaderScrollProps('global-country-picker-modal-content')}
           sx={{ 
           p: { xs: 1.5, sm: 2 }, 
           display: 'flex', 
@@ -2202,8 +2195,8 @@ export default function GlobalGovJobsPage() {
           borderBottom: '1px solid #1E293B', 
           bgcolor: '#0F172A !important',
           backgroundColor: '#0F172A !important',
-          zIndex: 30,
-          flexShrink: 0 
+          borderTopLeftRadius: { xs: '16px', sm: '24px' },
+          borderTopRightRadius: { xs: '16px', sm: '24px' }
         }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <GlobeIcon sx={{ color: '#38BDF8', fontSize: 24 }} />

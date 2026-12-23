@@ -23,7 +23,7 @@ import Seo from '../components/Seo';
 import AdSlot from '../../../components/AdSlot';
 import { request } from '../../../shared/lib/api';
 import TelegramRedirectModal from '../../../components/TelegramRedirectModal';
-import { MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX, getModalHeaderScrollProps } from '../../../shared/lib/modalScroll';
+import { MODAL_DIALOG_SCROLL_PROPS, MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX } from '../../../shared/lib/modalScroll';
 import { resolveOfficialGovtPortal } from '../../../shared/lib/govtPortalMap';
 import { sanitizeAndDeduplicateTitle } from '../../../shared/lib/titleSanitizer';
 
@@ -2997,7 +2997,7 @@ export default function PublicLiveAlertsPage() {
         onClose={() => setSelectedAlert(null)}
         maxWidth="md"
         fullWidth
-        scroll="paper"
+        {...MODAL_DIALOG_SCROLL_PROPS}
         PaperProps={{
           sx: {
             borderRadius: { xs: '16px', sm: '24px' },
@@ -3009,8 +3009,6 @@ export default function PublicLiveAlertsPage() {
             border: '1px solid rgba(255, 255, 255, 0.14)',
             borderTop: '6px solid #38BDF8',
             boxShadow: '0 35px 90px rgba(0, 0, 0, 0.95)',
-            margin: { xs: '8px auto', sm: '20px auto' },
-            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
             ...MODAL_PAPER_SCROLL_SX
           }
         }}
@@ -3018,7 +3016,6 @@ export default function PublicLiveAlertsPage() {
         {selectedAlert && (
           <>
             <DialogTitle
-              {...getModalHeaderScrollProps('public-live-alert-modal-content')}
               sx={{ 
                 m: 0, 
                 p: { xs: 1.5, sm: 2.2 }, 
@@ -3028,8 +3025,8 @@ export default function PublicLiveAlertsPage() {
                 borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
                 bgcolor: '#0D1629 !important',
                 backgroundColor: '#0D1629 !important',
-                zIndex: 30,
-                flexShrink: 0
+                borderTopLeftRadius: { xs: '14px', sm: '22px' },
+                borderTopRightRadius: { xs: '14px', sm: '22px' }
               }}
             >
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, pr: 2 }}>

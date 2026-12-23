@@ -23,7 +23,7 @@ import Layout from '../components/Layout';
 import PostCard from '../components/PostCard';
 import Seo from '../components/Seo';
 import AdSlot from '../../../components/AdSlot';
-import { MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX, getModalHeaderScrollProps } from '../../../shared/lib/modalScroll';
+import { MODAL_DIALOG_SCROLL_PROPS, MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX } from '../../../shared/lib/modalScroll';
 import { request } from '../../../shared/lib/api';
 import { isOfflineAlert, extractPostalAddress } from './PublicLiveAlertsPage';
 
@@ -842,7 +842,7 @@ export default function SearchPage() {
         onClose={() => setSelectedAlert(null)}
         maxWidth="md"
         fullWidth
-        scroll="paper"
+        {...MODAL_DIALOG_SCROLL_PROPS}
         PaperProps={{
           sx: {
             borderRadius: { xs: '16px', sm: '24px' },
@@ -854,8 +854,6 @@ export default function SearchPage() {
             border: '1px solid rgba(255, 255, 255, 0.14)',
             borderTop: '6px solid #38BDF8',
             boxShadow: '0 35px 90px rgba(0, 0, 0, 0.95)',
-            margin: { xs: '8px auto', sm: '20px auto' },
-            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
             ...MODAL_PAPER_SCROLL_SX
           }
         }}
@@ -863,15 +861,13 @@ export default function SearchPage() {
         {selectedAlert && (
           <>
             <DialogTitle
-              {...getModalHeaderScrollProps('search-alert-modal-content')}
               sx={{
                 p: { xs: 2, sm: 2.5 },
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
                 bgcolor: 'rgba(255, 255, 255, 0.03)',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                flexShrink: 0
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)'
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, pr: 1 }}>
