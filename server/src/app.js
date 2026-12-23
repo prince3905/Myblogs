@@ -608,6 +608,35 @@ function buildSsrDirectoryHub({
   </div>`;
 }
 
+function buildGlobalJobsSsrShell({ title = 'Global Government Jobs (195 Countries)', description = 'Verified federal, provincial, and multilateral public-sector vacancies from official government gazettes.' }) {
+  return `
+  <div style="min-height:100vh; background:#020617; color:#f8fafc; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; padding-top:16px;">
+    <header style="width:min(920px,calc(100% - 20px)); margin:0 auto 20px; padding:8px 20px; border-radius:9999px; background:rgba(15,23,42,0.88); border:1px solid rgba(51,65,85,0.75); display:flex; align-items:center; justify-content:space-between; gap:14px;">
+      <a href="/" style="display:flex; align-items:center; text-decoration:none; flex-shrink:0;">
+        <img src="/logo.webp" alt="Digital Home Logo" width="66" height="34" style="height:30px; width:auto; display:block;" />
+      </a>
+      <nav aria-label="Primary Navigation" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <a href="/india/sarkari-jobs" style="color:#cbd5e1; font-weight:600; font-size:0.84rem; text-decoration:none;">Sarkari Jobs</a>
+        <a href="/global-jobs" style="color:#38bdf8; font-weight:700; font-size:0.84rem; text-decoration:none;">Global Jobs</a>
+        <a href="/global-news" style="color:#cbd5e1; font-weight:600; font-size:0.84rem; text-decoration:none;">Global News</a>
+      </nav>
+    </header>
+    <main style="max-width:1200px; margin:0 auto; padding:4px 16px 32px;">
+      <section style="background:#0f172a; border:1px solid #1e293b; border-radius:16px; padding:24px; margin-bottom:24px;">
+        <h1 style="font-size:clamp(1.25rem,2.4vw,1.65rem); font-weight:800; color:#f8fafc; margin:0 0 8px; line-height:1.3;">${escapeSsrHtml(title)}</h1>
+        <p style="color:#94a3b8; font-size:0.92rem; line-height:1.55; margin:0; max-width:780px;">${escapeSsrHtml(description)}</p>
+      </section>
+      <style>
+        @keyframes dhGlobalShim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .dh-gs { background: linear-gradient(90deg, rgba(30,41,59,0.7) 25%, rgba(51,65,85,0.8) 37%, rgba(30,41,59,0.7) 63%); background-size: 400% 100%; animation: dhGlobalShim 1.4s ease infinite; }
+      </style>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px;">
+        ${[1, 2, 3, 4, 5, 6].map(() => `<div style="padding:20px; border-radius:16px; background:rgba(15,23,42,0.72); border:1px solid rgba(51,65,85,0.65);"><div class="dh-gs" style="width:42%; height:13px; border-radius:6px; margin-bottom:12px;"></div><div class="dh-gs" style="width:92%; height:18px; border-radius:6px; margin-bottom:10px;"></div><div class="dh-gs" style="width:74%; height:14px; border-radius:6px; margin-bottom:14px;"></div><div class="dh-gs" style="width:52%; height:12px; border-radius:6px;"></div></div>`).join('\n        ')}
+      </div>
+    </main>
+  </div>`;
+}
+
 let lastHomepageCacheTime = 0;
 let isUpdatingHomepageCache = false;
 
@@ -830,10 +859,10 @@ app.get('/', async (req, res, next) => {
     const now = Date.now();
     const isLocal = !req.headers.host || req.headers.host.includes('localhost') || req.headers.host.includes('127.0.0.1');
 
-    // In production, ALWAYS serve cached HTML instantly from RAM (2ms TTFB)
+    // In production, ALWAYS serve cached HTML instantly from RAM + safe Cloudflare edge caching
     if (!isLocal && cachedHomepageHtml) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
       res.send(cachedHomepageHtml);
 
       // Stale-While-Revalidate: refresh in background if cache is older than 3 minutes
@@ -851,7 +880,7 @@ app.get('/', async (req, res, next) => {
       return res.status(404).send('index.html not found');
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', isLocal ? 'no-store, no-cache, must-revalidate' : 'public, max-age=0, must-revalidate');
+    res.setHeader('Cache-Control', isLocal ? 'no-store, no-cache, must-revalidate' : 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
     return res.send(html);
   } catch (err) {
     next(err);
@@ -1904,6 +1933,11 @@ app.get(['/global-jobs', '/global-jobs/:country'], async (req, res, next) => {
     html = html.replace(/<title>.*?<\/title>/, '');
     html = html.replace(/<meta name="description" .*?\/>/, '');
     html = html.replace('</head>', `${metaTags}\n</head>`);
+    const globalShell = buildGlobalJobsSsrShell({
+      title: seoMeta.h1 || fullTitle.replace(/\s*\|\s*Digital Home.*$/i, ''),
+      description: desc,
+    });
+    html = html.replace('<div id="root"></div>', `<div id="root">${globalShell}</div>`);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');

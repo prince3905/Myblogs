@@ -2800,7 +2800,7 @@ export default function HomePage() {
             {loadingAlerts ? (
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, gap: 2, py: 1 }}>
                 {[1, 2, 3, 4].map(i => (
-                  <Box key={i} sx={{ height: 95, borderRadius: '12px', bgcolor: '#F1F5F9', border: '1px solid #E2E8F0', animation: 'pulse 1.5s infinite ease-in-out' }} />
+                  <Box key={i} className="dh-shimmer" sx={{ height: 95, borderRadius: '12px', border: '1px solid #E2E8F0' }} />
                 ))}
               </Box>
             ) : displayAlerts.length === 0 ? (
@@ -2873,15 +2873,14 @@ export default function HomePage() {
           {loadingStories ? (
             <Box sx={{ display: 'flex', gap: 2.5, overflowX: 'hidden', pb: 2 }}>
               {[1, 2, 3, 4, 5].map(i => (
-                <Box 
-                  key={i} 
-                  sx={{ 
-                    flex: { xs: '0 0 160px', sm: '0 0 200px', md: '0 0 220px' }, 
-                    aspectRatio: '9/16', 
-                    borderRadius: '16px', 
-                    bgcolor: '#E5E7EB', 
-                    animation: 'pulse 1.5s infinite ease-in-out' 
-                  }} 
+                <Box
+                  key={i}
+                  className="dh-shimmer"
+                  sx={{
+                    flex: { xs: '0 0 160px', sm: '0 0 200px', md: '0 0 220px' },
+                    aspectRatio: '9/16',
+                    borderRadius: '16px',
+                  }}
                 />
               ))}
             </Box>

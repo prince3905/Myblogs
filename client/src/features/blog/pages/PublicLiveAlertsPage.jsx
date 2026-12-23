@@ -3107,6 +3107,22 @@ export default function PublicLiveAlertsPage() {
                 setRedirectModalOpen(true);
               })}
 
+              {/* Official Anti-Fraud & Candidate Protection Advisory (AGENTS.md Rule #15) */}
+              <Box
+                sx={{
+                  mt: 2.5,
+                  p: 1.8,
+                  borderRadius: '12px',
+                  bgcolor: 'rgba(220, 38, 38, 0.08)',
+                  border: '1px solid rgba(248, 113, 113, 0.3)',
+                  borderLeft: '4px solid #EF4444',
+                }}
+              >
+                <Typography sx={{ fontSize: { xs: '0.78rem', sm: '0.82rem' }, color: '#FCA5A5', lineHeight: 1.6 }}>
+                  <strong style={{ color: '#FECACA' }}>⚠️ धोखाधड़ी से सावधान (Anti-Fraud Warning):</strong> सरकारी विभाग कभी भी किसी व्यक्तिगत बैंक खाते, QR कोड या UPI पर भर्ती शुल्क नहीं मांगते। केवल आधिकारिक .gov/.nic.in पोर्टल से ही आवेदन करें।
+                </Typography>
+              </Box>
+
               {/* After-Content AdSense Unit inside Job Modal (32px safe spacing per AdSense policy) */}
               <Box sx={{ my: 4, width: '100%' }}>
                 <AdSlot format="afterpost" style={{ my: 4 }} />

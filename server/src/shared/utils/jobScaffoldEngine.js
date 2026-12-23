@@ -16,6 +16,21 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+function buildScaffoldNavbar() {
+  return `
+  <header style="width:min(920px,calc(100% - 20px)); margin:16px auto 8px; padding:8px 20px; border-radius:9999px; background:rgba(255,255,255,0.92); border:1px solid #e2e8f0; box-shadow:0 8px 30px rgba(0,0,0,0.05); display:flex; align-items:center; justify-content:space-between; gap:14px; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; box-sizing:border-box;">
+    <a href="/" style="display:flex; align-items:center; text-decoration:none; flex-shrink:0;">
+      <img src="/logo.webp" alt="Digital Home Logo" width="66" height="34" style="height:30px; width:auto; display:block;" />
+    </a>
+    <nav aria-label="Primary Navigation" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+      <a href="/india/sarkari-jobs" style="color:#0f172a; font-weight:700; font-size:0.84rem; text-decoration:none;">Sarkari Jobs</a>
+      <a href="/india/sarkari-jobs?search=admit+card" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Admit Card</a>
+      <a href="/india/sarkari-jobs?search=result" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Results</a>
+      <a href="/global-jobs" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Global Jobs</a>
+    </nav>
+  </header>`;
+}
+
 function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = []) {
   const meta = parseJobMetadata(alert);
   const jobName = escapeHtml(meta.jobName);
@@ -85,7 +100,8 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
     : `${jobName} Recruitment ${year}`;
 
   return `
-  <article class="job-article-scaffold" style="max-width: 900px; margin: 24px auto; padding: 24px 20px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65; box-sizing: border-box;">
+  ${buildScaffoldNavbar()}
+  <article class="job-article-scaffold" style="max-width: 900px; margin: 18px auto 28px; padding: 24px 20px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(15,23,42,0.04); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65; box-sizing: border-box;">
     
     <style>
       .job-article-scaffold {
@@ -159,7 +175,7 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
       <span style="display: inline-block; padding: 4px 12px; background: #e0f2fe; color: #0369a1; border-radius: 8px; font-weight: 800; font-size: 0.8rem; text-transform: uppercase;">🏛️ ${board}</span>
       <span style="display: inline-block; padding: 4px 12px; background: #f1f5f9; color: #475569; border-radius: 8px; font-weight: 700; font-size: 0.8rem;">📍 ${state}</span>
-      <span style="display: inline-block; padding: 4px 12px; background: #fef3c7; color: #92400e; border-radius: 8px; font-weight: 700; font-size: 0.8rem;">📋 ${category}</span>
+      <span style="display: inline-block; padding: 4px 12px; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; border-radius: 8px; font-weight: 700; font-size: 0.8rem;">📋 ${category}</span>
     </div>
 
     <!-- Main H1 Header -->
@@ -223,12 +239,12 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
           <li><strong>अधिकतम आयु (Maximum Age):</strong> पदवार अधिसूचना नियमानुसार (27 से 40 वर्ष)</li>
           <li><strong>आयु में छूट (Age Relaxation):</strong> आरक्षित श्रेणियों (OBC को 3 वर्ष, SC/ST को 5 वर्ष एवं PwD अभ्यर्थियों को 10 वर्ष) को सरकारी नियमानुसार अधिकतम आयु सीमा में छूट देय होगी।</li>
         </ul>
-        <div style="margin-top: 14px; padding: 12px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <div style="margin-top: 14px; padding: 12px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 1.2rem;">🧮</span>
-            <strong style="color: #92400e; font-size: 0.92rem;">अपनी सटीक आयु (Exact Age) चेक करें</strong>
+            <strong style="color: #0f172a; font-size: 0.92rem;">अपनी सटीक आयु (Exact Age) चेक करें</strong>
           </div>
-          <a href="/tools" style="display: inline-block; padding: 6px 16px; background: #d97706; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 750; font-size: 0.85rem; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.3);">Free Age Calculator →</a>
+          <a href="/tools" style="display: inline-block; padding: 6px 16px; background: #0284c7; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 750; font-size: 0.85rem; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);">Free Age Calculator →</a>
         </div>
       </div>
     </section>
@@ -259,13 +275,13 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
-        <div style="padding: 14px 18px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px;">
-          <span style="font-size: 0.82rem; color: #92400e; font-weight: 700; display: block;">General / OBC / EWS आवेदन शुल्क:</span>
-          <strong style="color: #78350f; font-size: 0.95rem;">आधिकारिक अधिसूचनानुसार (As per Board Rules)</strong>
+        <div style="padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <span style="font-size: 0.82rem; color: #475569; font-weight: 700; display: block;">General / OBC / EWS आवेदन शुल्क:</span>
+          <strong style="color: #0f172a; font-size: 0.95rem;">आधिकारिक अधिसूचनानुसार (As per Board Rules)</strong>
         </div>
-        <div style="padding: 14px 18px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px;">
-          <span style="font-size: 0.82rem; color: #92400e; font-weight: 700; display: block;">SC / ST / PwD / Female आवेदन शुल्क:</span>
-          <strong style="color: #78350f; font-size: 0.95rem;">नियमानुसार छूट / शून्य (Exempted)</strong>
+        <div style="padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <span style="font-size: 0.82rem; color: #475569; font-weight: 700; display: block;">SC / ST / PwD / Female आवेदन शुल्क:</span>
+          <strong style="color: #0f172a; font-size: 0.95rem;">नियमानुसार छूट / शून्य (Exempted)</strong>
         </div>
       </div>
       <p style="font-size: 0.88rem; color: #64748b; margin-top: 8px;">
@@ -324,7 +340,7 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
 
     <!-- 6. Visible FAQ Accordion Section (Rich Snippet Backing) -->
     <section style="margin-bottom: 28px;">
-      <h2 style="font-size: 1.3rem; font-weight: 800; color: #0f172a; border-bottom: 2px solid #f59e0b; padding-bottom: 6px; margin-bottom: 14px;">
+      <h2 style="font-size: 1.3rem; font-weight: 800; color: #0f172a; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px;">
         ❓ Frequently Asked Questions (FAQ) - ${jobName}
       </h2>
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -348,8 +364,8 @@ function buildIndianJobScaffoldHtml(alert = {}, isExpired = false, recAlerts = [
     </section>
 
     <!-- 7. Anti-Fraud Advisory (Rule #15) -->
-    <div style="background: #fffbeb; border: 1px solid #fef3c7; border-left: 5px solid #f59e0b; padding: 14px 18px; border-radius: 8px; margin-bottom: 24px; font-size: 0.88rem; color: #92400e; line-height: 1.6;">
-      <strong>⚠️ धोखाधड़ी से सावधान (Anti-Fraud Warning):</strong> सरकारी विभाग कभी भी किसी व्यक्तिगत बैंक खाते, QR कोड या UPI पर भर्ती शुल्क नहीं मांगते। केवल आधिकारिक .gov/.nic.in पोर्टल से ही आवेदन करें एवं किसी बिचौलिए के झांसे में न आएं।
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #dc2626; padding: 14px 18px; border-radius: 8px; margin-bottom: 24px; font-size: 0.88rem; color: #334155; line-height: 1.6;">
+      <strong style="color: #991b1b;">⚠️ धोखाधड़ी से सावधान (Anti-Fraud Warning):</strong> सरकारी विभाग कभी भी किसी व्यक्तिगत बैंक खाते, QR कोड या UPI पर भर्ती शुल्क नहीं मांगते। केवल आधिकारिक .gov/.nic.in पोर्टल से ही आवेदन करें एवं किसी बिचौलिए के झांसे में न आएं।
     </div>
 
     <!-- 8. Recommendations / Internal Links -->
@@ -378,7 +394,8 @@ function buildGlobalJobScaffoldHtml(job = {}, isExpired = false) {
       </div>`;
 
   return `
-  <article class="global-job-scaffold" style="max-width: 900px; margin: 30px auto; padding: 28px 24px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65;">
+  ${buildScaffoldNavbar()}
+  <article class="global-job-scaffold" style="max-width: 900px; margin: 18px auto 30px; padding: 28px 24px; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(15,23,42,0.04); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65;">
     
     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
       <span style="display: inline-block; padding: 4px 12px; background: #e0f2fe; color: #0369a1; border-radius: 8px; font-weight: 800; font-size: 0.8rem; text-transform: uppercase;">🛡️ ${agency}</span>

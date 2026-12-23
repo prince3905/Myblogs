@@ -615,9 +615,11 @@ export default function Layout({ children }) {
               <a href="https://t.me/SarkariJob_DigitalHome" target="_blank" rel="noopener noreferrer" style={{ color: '#0284c7', fontSize: '0.85rem', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>✈️ Telegram Channel</a>
               <Link to="/privacy" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>Privacy Policy</Link>
               <Link to="/terms" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>Terms & Disclaimer</Link>
+              <Link to="/about#verification-policy" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>Gazette Verification Policy</Link>
+              <Link to="/about#editorial-standards" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>Editorial Standards</Link>
               <Link to="/contact" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>Contact</Link>
               <Link to="/about" style={{ color: '#4B5563', fontSize: '0.85rem', fontWeight: 500, textDecoration: 'none' }}>About</Link>
-              {user ? (
+              {user && (
                 <>
                   <Link 
                     to="/admin" 
@@ -653,21 +655,6 @@ export default function Layout({ children }) {
                     🚪 Logout
                   </Box>
                 </>
-              ) : (
-                <Link 
-                  to="/admin/login" 
-                  style={{ 
-                    color: '#6B7280', 
-                    fontSize: '0.85rem', 
-                    fontWeight: 600, 
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
-                >
-                  🔐 Admin Login
-                </Link>
               )}
             </Box>
 

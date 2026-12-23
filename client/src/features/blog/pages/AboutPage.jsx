@@ -167,12 +167,13 @@ export default function AboutPage() {
           </Box>
 
           {/* Fact-Checking & Trust Shield (E-E-A-T Core Section) */}
-          <Paper elevation={0} sx={{
-            borderRadius: 5, overflow: 'hidden', mb: 8,
-            background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+          <Paper id="verification-policy" elevation={0} sx={{
+            borderRadius: 5, overflow: 'hidden', mb: 4,
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
             p: { xs: 4, md: 6 },
             color: 'white',
-            position: 'relative'
+            position: 'relative',
+            scrollMarginTop: '96px',
           }}>
             <Grid container spacing={4} alignItems="center">
               <Grid item xs={12} md={8}>
@@ -193,6 +194,19 @@ export default function AboutPage() {
                 </Paper>
               </Grid>
             </Grid>
+          </Paper>
+
+          {/* Editorial Standards & Corrections Policy */}
+          <Paper id="editorial-standards" elevation={0} sx={{ p: { xs: 3, md: 4.5 }, borderRadius: 4, mb: 8, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', scrollMarginTop: '96px' }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 800, mb: 1.5 }}>
+              Editorial Standards & Corrections Policy
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.85, mb: 1.5 }}>
+              Every vacancy circular, exam notice, and policy brief on Digital Home is reviewed against official government portals (such as <strong>.gov</strong>, <strong>.nic.in</strong>, <strong>.gob</strong>, <strong>.gouv</strong>, and multilateral agencies like <strong>un.org</strong> / <strong>who.int</strong>) before publication. External apply buttons link directly to official issuing portals with zero middleman or fee redirects.
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.85 }}>
+              If a recruitment deadline is extended, modified, or withdrawn by the issuing department—or if you notice any factual discrepancy—please notify our Research Desk through the Contact page so we can promptly update or archive the notice with clear status labels.
+            </Typography>
           </Paper>
 
           {/* Topics We Cover */}
