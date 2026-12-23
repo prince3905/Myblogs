@@ -23,6 +23,7 @@ import Seo from '../components/Seo';
 import AdSlot from '../../../components/AdSlot';
 import { request } from '../../../shared/lib/api';
 import { applyFullWebsiteTranslation, ALL_LANGUAGES } from '../../../components/GlobalLanguagePicker';
+import { MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX, getModalHeaderScrollProps } from '../../../shared/lib/modalScroll';
 import { SOVEREIGN_COUNTRIES_195, getCountryByCode } from '../data/sovereignCountries195';
 import { getCountrySeoMeta, buildHreflangMatrix } from '../data/countrySeoConfig';
 
@@ -1662,21 +1663,16 @@ export default function GlobalGovJobsPage() {
             color: '#F8FAFC',
             margin: { xs: '8px auto', sm: '20px auto' },
             width: { xs: 'calc(100% - 16px)', sm: 'auto' },
-            height: { xs: 'calc(100dvh - 16px)', sm: 'auto' },
-            maxHeight: { xs: 'calc(100dvh - 16px)', sm: 'calc(100dvh - 40px)' },
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto !important',
-            overflowX: 'hidden',
-            WebkitOverflowScrolling: 'touch',
-            position: 'relative'
+            ...MODAL_PAPER_SCROLL_SX
           }
         }}
       >
         {selectedJob && (
           <>
             {/* Modal Header */}
-            <DialogTitle sx={{
+            <DialogTitle
+              {...getModalHeaderScrollProps('global-gov-job-modal-content')}
+              sx={{
               p: { xs: 1.5, sm: 2.2 },
               bgcolor: '#0F172A !important',
               backgroundColor: '#0F172A !important',
@@ -1684,8 +1680,6 @@ export default function GlobalGovJobsPage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              position: 'sticky',
-              top: 0,
               zIndex: 30,
               flexShrink: 0
             }}>
@@ -1729,15 +1723,13 @@ export default function GlobalGovJobsPage() {
             {/* Modal Content - Scrollable */}
             <DialogContent
               id="global-gov-job-modal-content"
+              dividers
               sx={{
                 p: { xs: 1.8, sm: 3 },
                 bgcolor: '#0B0F19 !important',
                 backgroundColor: '#0B0F19 !important',
                 borderColor: '#1E293B',
-                flex: '1 0 auto',
-                overflow: 'visible !important',
-                overflowY: 'visible !important',
-                overflowX: 'visible !important'
+                ...MODAL_CONTENT_SCROLL_SX
               }}
             >
               {/* Dual Language Switcher inside Modal */}
@@ -2195,18 +2187,14 @@ export default function GlobalGovJobsPage() {
             p: 0,
             margin: { xs: '8px auto', sm: '20px auto' },
             width: { xs: 'calc(100% - 16px)', sm: 'auto' },
-            height: { xs: 'calc(100dvh - 20px)', sm: 'auto' },
-            maxHeight: { xs: 'calc(100dvh - 20px)', sm: '85vh' },
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto !important',
-            overflowX: 'hidden',
-            WebkitOverflowScrolling: 'touch',
-            position: 'relative'
+            ...MODAL_PAPER_SCROLL_SX,
+            maxHeight: { xs: 'calc(100dvh - 16px)', sm: '85vh' }
           }
         }}
       >
-        <DialogTitle sx={{ 
+        <DialogTitle
+          {...getModalHeaderScrollProps('global-country-picker-modal-content')}
+          sx={{ 
           p: { xs: 1.5, sm: 2 }, 
           display: 'flex', 
           alignItems: 'center', 
@@ -2214,8 +2202,6 @@ export default function GlobalGovJobsPage() {
           borderBottom: '1px solid #1E293B', 
           bgcolor: '#0F172A !important',
           backgroundColor: '#0F172A !important',
-          position: 'sticky',
-          top: 0,
           zIndex: 30,
           flexShrink: 0 
         }}>
@@ -2229,14 +2215,14 @@ export default function GlobalGovJobsPage() {
             <CloseIcon />
           </IconButton>
         </DialogTitle>
-        <DialogContent sx={{
+        <DialogContent
+          id="global-country-picker-modal-content"
+          dividers
+          sx={{
           p: { xs: 1.5, sm: 2.5 },
           bgcolor: '#0F172A !important',
           backgroundColor: '#0F172A !important',
-          flex: '1 0 auto',
-          overflow: 'visible !important',
-          overflowY: 'visible !important',
-          overflowX: 'visible !important'
+          ...MODAL_CONTENT_SCROLL_SX
         }}>
           {/* Real-time Country Search Input */}
           <TextField

@@ -23,6 +23,7 @@ import Seo from '../components/Seo';
 import AdSlot from '../../../components/AdSlot';
 import { request } from '../../../shared/lib/api';
 import TelegramRedirectModal from '../../../components/TelegramRedirectModal';
+import { MODAL_PAPER_SCROLL_SX, MODAL_CONTENT_SCROLL_SX, getModalHeaderScrollProps } from '../../../shared/lib/modalScroll';
 import { resolveOfficialGovtPortal } from '../../../shared/lib/govtPortalMap';
 import { sanitizeAndDeduplicateTitle } from '../../../shared/lib/titleSanitizer';
 
@@ -729,6 +730,7 @@ function renderBlogContent(alert, onActionClick) {
                 mb: 2.5, 
                 borderRadius: 2, 
                 overflowX: 'auto', 
+                touchAction: 'pan-x pan-y',
                 bgcolor: 'rgba(15, 23, 42, 0.85)', 
                 border: '1px solid rgba(255, 255, 255, 0.1)',
                 WebkitOverflowScrolling: 'touch'
@@ -3009,20 +3011,14 @@ export default function PublicLiveAlertsPage() {
             boxShadow: '0 35px 90px rgba(0, 0, 0, 0.95)',
             margin: { xs: '8px auto', sm: '20px auto' },
             width: { xs: 'calc(100% - 16px)', sm: 'auto' },
-            height: { xs: 'calc(100dvh - 16px)', sm: 'auto' },
-            maxHeight: { xs: 'calc(100dvh - 16px)', sm: 'calc(100dvh - 40px)' },
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto !important',
-            overflowX: 'hidden',
-            WebkitOverflowScrolling: 'touch',
-            position: 'relative'
+            ...MODAL_PAPER_SCROLL_SX
           }
         }}
       >
         {selectedAlert && (
           <>
-            <DialogTitle 
+            <DialogTitle
+              {...getModalHeaderScrollProps('public-live-alert-modal-content')}
               sx={{ 
                 m: 0, 
                 p: { xs: 1.5, sm: 2.2 }, 
@@ -3032,8 +3028,6 @@ export default function PublicLiveAlertsPage() {
                 borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
                 bgcolor: '#0D1629 !important',
                 backgroundColor: '#0D1629 !important',
-                position: 'sticky',
-                top: 0,
                 zIndex: 30,
                 flexShrink: 0
               }}
@@ -3071,16 +3065,14 @@ export default function PublicLiveAlertsPage() {
 
             <DialogContent
               id="public-live-alert-modal-content"
+              dividers
               sx={{
                 p: { xs: 1.8, sm: 3 },
                 bgcolor: '#080D1A !important',
                 backgroundColor: '#080D1A !important',
                 color: '#FFFFFF !important',
                 borderColor: 'rgba(255, 255, 255, 0.08)',
-                flex: '1 0 auto',
-                overflow: 'visible !important',
-                overflowY: 'visible !important',
-                overflowX: 'visible !important'
+                ...MODAL_CONTENT_SCROLL_SX
               }}
             >
               {detailsLoading && (
