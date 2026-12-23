@@ -58,14 +58,35 @@ const AdminLoading = () => (
 );
 
 const PublicLoading = () => (
-  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-    <div style={{ border: '3px solid #f3f3f3', borderTop: '3px solid #4F46E5', borderRadius: '50%', width: '32px', height: '32px', animation: 'spin 1s linear infinite' }} />
-    <style>{`
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-    `}</style>
+  <div style={{ minHeight: '100vh', background: '#ffffff', fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", paddingTop: '16px' }}>
+    <div style={{ width: 'min(920px, calc(100% - 20px))', margin: '0 auto 24px', padding: '8px 20px', borderRadius: '9999px', background: 'rgba(255,255,255,0.9)', border: '1px solid #e2e8f0', boxShadow: '0 8px 30px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+      <img src="/logo.webp" alt="Digital Home" width="66" height="34" style={{ height: '30px', width: 'auto', display: 'block' }} />
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div className="dh-shimmer" style={{ width: '78px', height: '14px', borderRadius: '999px' }} />
+        <div className="dh-shimmer" style={{ width: '72px', height: '14px', borderRadius: '999px' }} />
+        <div className="dh-shimmer" style={{ width: '68px', height: '14px', borderRadius: '999px' }} />
+      </div>
+    </div>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 16px' }}>
+      <div style={{ background: '#0f172a', borderRadius: '16px', padding: '24px', marginBottom: '24px', border: '1px solid #1e293b' }}>
+        <div className="dh-shimmer-dark" style={{ width: '62%', maxWidth: '480px', height: '24px', borderRadius: '8px', marginBottom: '12px' }} />
+        <div className="dh-shimmer-dark" style={{ width: '85%', maxWidth: '640px', height: '14px', borderRadius: '6px', marginBottom: '16px' }} />
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="dh-shimmer-dark" style={{ width: '110px', height: '30px', borderRadius: '999px' }} />
+          ))}
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '14px' }}>
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <div key={n} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px' }}>
+            <div className="dh-shimmer" style={{ width: '38%', height: '12px', borderRadius: '6px', marginBottom: '10px' }} />
+            <div className="dh-shimmer" style={{ width: '92%', height: '16px', borderRadius: '6px', marginBottom: '8px' }} />
+            <div className="dh-shimmer" style={{ width: '70%', height: '14px', borderRadius: '6px' }} />
+          </div>
+        ))}
+      </div>
+    </div>
   </div>
 );
 

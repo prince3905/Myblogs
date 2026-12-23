@@ -512,6 +512,102 @@ app.get(['/indexnow-key.txt', '/indexnow.txt', '/:key.txt'], (req, res, next) =>
 });
 
 let cachedHomepageHtml = null;
+function escapeSsrHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Shared Brand-Aligned SSR HTML Hub Shell
+ * Matches the floating pill header and dark-slate spotlight theme of the live React UI
+ * so initial paint is clean, cohesive, and zero-flash while keeping all crawlable links visible.
+ */
+function buildSsrDirectoryHub({
+  mainClass = 'ssr-homepage-hub',
+  ariaLabel = 'Latest Sarkari Result & Government Job Vacancies 2026',
+  heading = 'Digital Home: Latest Sarkari Result, Govt Jobs & Admit Cards 2026',
+  subtitle = 'सत्यापित सरकारी नौकरी, एडमिट कार्ड, परीक्षा परिणाम व उत्तर कुंजी के नवीनतम अपडेट्स। सभी भर्तियों के लिए सीधे 100% आधिकारिक लिंक उपलब्ध हैं।',
+  topStateAlerts = [],
+  topAlerts = [],
+  topPosts = [],
+  stateTitle = '🎯 प्रमुख राज्यों की सरकारी नौकरी (Top States Sarkari Jobs)',
+  allTitle = '🔥 वर्तमान में सक्रिय प्रमुख सरकारी भर्तियां (Active Live Sarkari Vacancies 2026)',
+  getAlertHref = (a) => `/india/sarkari-jobs/${encodeURIComponent(a.slug || a._id)}`,
+}) {
+  const states = [
+    { label: '🇮🇳 All India (सभी)', active: true },
+    { label: '🏛️ उत्तर प्रदेश (UP) 185+' },
+    { label: '🏛️ बिहार (Bihar) 53+' },
+    { label: '🏛️ मध्य प्रदेश (MP) 64+' },
+    { label: '🏛️ राजस्थान (RJ) 45+' },
+    { label: '🏛️ झारखंड (JH) 12+' },
+    { label: '🏛️ ओडिशा (OD) 26+' },
+    { label: '🏛️ दिल्ली (Delhi) 128+' },
+    { label: '🏛️ हरियाणा (HR) 28+' },
+    { label: '🏛️ महाराष्ट्र (MH) 68+' },
+    { label: '🏛️ पश्चिम बंगाल (WB) 34+' },
+  ];
+
+  const cardStyle = 'display:block; padding:14px 16px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#0f172a; text-decoration:none; box-shadow:0 1px 3px rgba(15,23,42,0.04);';
+
+  return `
+  <div style="min-height:100vh; background:#ffffff; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; padding-top:16px;">
+    <header style="width:min(920px,calc(100% - 20px)); margin:0 auto 20px; padding:8px 20px; border-radius:9999px; background:rgba(255,255,255,0.92); border:1px solid #e2e8f0; box-shadow:0 8px 30px rgba(0,0,0,0.05); display:flex; align-items:center; justify-content:space-between; gap:14px;">
+      <a href="/" style="display:flex; align-items:center; text-decoration:none; flex-shrink:0;">
+        <img src="/logo.webp" alt="Digital Home Logo" width="66" height="34" style="height:30px; width:auto; display:block;" />
+      </a>
+      <nav aria-label="Primary Navigation" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+        <a href="/india/sarkari-jobs" style="color:#0f172a; font-weight:700; font-size:0.84rem; text-decoration:none;">Sarkari Jobs</a>
+        <a href="/india/sarkari-jobs?search=admit+card" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Admit Card</a>
+        <a href="/india/sarkari-jobs?search=result" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Results</a>
+        <a href="/global-jobs" style="color:#475569; font-weight:600; font-size:0.84rem; text-decoration:none;">Global Jobs</a>
+      </nav>
+    </header>
+
+    <main class="${escapeSsrHtml(mainClass)}" aria-label="${escapeSsrHtml(ariaLabel)}" style="max-width:1200px; margin:0 auto; padding:4px 16px 32px;">
+      <section style="background:#0f172a; border:1px solid #1e293b; border-radius:16px; padding:22px 24px; margin-bottom:26px; box-shadow:0 10px 25px -5px rgba(15,23,42,0.22);">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:16px;">
+          <div style="max-width:780px;">
+            <h1 style="font-size:clamp(1.2rem,2.4vw,1.6rem); font-weight:800; color:#f8fafc; margin:0 0 8px; line-height:1.3;">${escapeSsrHtml(heading)}</h1>
+            <p style="color:#94a3b8; font-size:0.9rem; line-height:1.55; margin:0;">${escapeSsrHtml(subtitle)}</p>
+          </div>
+          <a href="/india/sarkari-jobs" style="padding:9px 16px; background:#0284c7; color:#ffffff; border-radius:10px; text-decoration:none; font-size:0.82rem; font-weight:700; white-space:nowrap;">सभी राज्य भर्तियां देखें →</a>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          ${states.map((st) => `<a href="/india/sarkari-jobs" style="padding:6px 12px; background:${st.active ? '#0284c7' : '#1e293b'}; color:#f8fafc; border:1px solid ${st.active ? '#0284c7' : '#334155'}; border-radius:999px; text-decoration:none; font-size:0.78rem; font-weight:600;">${st.label}</a>`).join('\n          ')}
+        </div>
+      </section>
+
+      ${topStateAlerts.length > 0 ? `
+      <section style="margin-bottom:28px;">
+        <h2 style="font-size:1.12rem; font-weight:800; color:#0f172a; margin:0 0 12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">${escapeSsrHtml(stateTitle)}</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;">
+          ${topStateAlerts.map((a) => `<a href="${getAlertHref(a)}" style="${cardStyle}"><span style="display:block; font-size:0.74rem; color:#0284c7; font-weight:700; margin-bottom:4px;">${escapeSsrHtml(a.state || 'State')} • ${escapeSsrHtml(a.category || 'Recruitment')}</span><strong style="font-size:0.9rem; font-weight:700; color:#0f172a; line-height:1.4; display:block;">${escapeSsrHtml(a.title)}</strong></a>`).join('\n          ')}
+        </div>
+      </section>` : ''}
+
+      ${topAlerts.length > 0 ? `
+      <section style="margin-bottom:28px;">
+        <h2 style="font-size:1.12rem; font-weight:800; color:#0f172a; margin:0 0 12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">${escapeSsrHtml(allTitle)}</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;">
+          ${topAlerts.map((a) => `<a href="${getAlertHref(a)}" style="${cardStyle}"><span style="display:block; font-size:0.74rem; color:#64748b; font-weight:700; margin-bottom:4px;">${escapeSsrHtml(a.state || 'All India')} • ${escapeSsrHtml(a.category || 'Vacancy')}</span><strong style="font-size:0.9rem; font-weight:700; color:#0369a1; line-height:1.4; display:block;">${escapeSsrHtml(a.title)}</strong></a>`).join('\n          ')}
+        </div>
+      </section>` : ''}
+
+      ${topPosts.length > 0 ? `
+      <section>
+        <h2 style="font-size:1.12rem; font-weight:800; color:#0f172a; margin:0 0 12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">📋 विस्तृत भर्ती विश्लेषण व परीक्षा गाइड (Latest Recruitment Guides &amp; Articles)</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:10px;">
+          ${topPosts.map((p) => `<a href="/india/sarkari-jobs/${escapeSsrHtml(p.slug)}" style="${cardStyle}"><span style="display:block; font-size:0.74rem; color:#059669; font-weight:700; margin-bottom:4px;">Recruitment Guide</span><strong style="font-size:0.9rem; font-weight:700; color:#0f172a; line-height:1.4; display:block;">${escapeSsrHtml(p.title)}</strong></a>`).join('\n          ')}
+        </div>
+      </section>` : ''}
+    </main>
+  </div>`;
+}
+
 let lastHomepageCacheTime = 0;
 let isUpdatingHomepageCache = false;
 
@@ -639,49 +735,15 @@ async function buildHomepageHtml() {
         .lean()
     ]);
 
-    const catUrlSlug = (cat) => (cat || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-    const visibleHub = `
-  <main class="ssr-homepage-hub" aria-label="Latest Sarkari Result & Government Job Vacancies 2026" style="max-width: 1200px; margin: 0 auto; padding: 24px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-    <h1 style="font-size: 1.7rem; font-weight: 900; color: #0f172a; margin-bottom: 10px; line-height: 1.3;">Digital Home: Latest Sarkari Result, Govt Jobs & Admit Cards 2026 (सरकारी रिजल्ट)</h1>
-    <p style="color: #475569; font-size: 0.98rem; line-height: 1.6; margin-bottom: 24px; max-width: 840px;">सत्यापित सरकारी नौकरी, एडमिट कार्ड, परीक्षा परिणाम व उत्तर कुंजी के नवीनतम अपडेट्स। सभी भर्तियों के लिए सीधे 100% आधिकारिक लिंक उपलब्ध हैं।</p>
-    
-    <section style="margin-bottom: 30px;">
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 12px; border-bottom: 2px solid #f59e0b; padding-bottom: 6px;">🎯 प्रमुख राज्यों की सरकारी नौकरी (Top States Sarkari Jobs: UP, Bihar, MP, Rajasthan, Jharkhand, Odisha)</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
-        <span style="font-size: 0.82rem; font-weight: 700; color: #475569; align-self: center;">राज्य अनुसार देखें:</span>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #e0f2fe; color: #0369a1; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🇮🇳 All India (सभी)</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ उत्तर प्रदेश (UP) 185+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ बिहार (Bihar) 53+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ मध्य प्रदेश (MP) 64+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ राजस्थान (RJ) 45+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ झारखंड (JH) 12+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ ओडिशा (OD) 26+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ दिल्ली (Delhi) 128+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ हरियाणा (HR) 28+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ महाराष्ट्र (MH) 68+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ पश्चिम बंगाल (WB) 34+</a>
-      </div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;">
-        ${topStateAlerts.map(a => `<a href="/india/sarkari-jobs/${a.slug || a._id}" style="display: block; padding: 12px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; color: #92400e; text-decoration: none; font-weight: 600; font-size: 0.9rem; line-height: 1.4;"><span style="display:block; font-size:0.75rem; color:#b45309; font-weight:700; margin-bottom:2px;">🏛️ ${escapeHtml(a.state || 'State')} Special</span>${escapeHtml(a.title)}</a>`).join('\n        ')}
-      </div>
-    </section>
-
-    <section style="margin-bottom: 32px;">
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 14px; border-bottom: 2px solid #38bdf8; padding-bottom: 6px;">🔥 वर्तमान में सक्रिय प्रमुख सरकारी भर्तियां (Active Live Sarkari Vacancies 2026)</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;">
-        ${topAlerts.map(a => `<a href="/india/sarkari-jobs/${a.slug || a._id}" style="display: block; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #0369a1; text-decoration: none; font-weight: 600; font-size: 0.9rem; line-height: 1.4;"><span style="display:block; font-size:0.75rem; color:#64748b; margin-bottom:2px;">${escapeHtml(a.state || 'All India')}</span>🏛️ ${escapeHtml(a.title)}</a>`).join('\n        ')}
-      </div>
-    </section>
-
-    <section>
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 14px; border-bottom: 2px solid #10b981; padding-bottom: 6px;">📋 विस्तृत भर्ती विश्लेषण व परीक्षा गाइड (Latest Recruitment Guides & Articles)</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;">
-        ${topPosts.map(p => `<a href="/india/sarkari-jobs/${p.slug}" style="display: block; padding: 12px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #15803d; text-decoration: none; font-weight: 600; font-size: 0.9rem; line-height: 1.4;">📝 ${escapeHtml(p.title)}</a>`).join('\n        ')}
-      </div>
-    </section>
-  </main>`;
+    const visibleHub = buildSsrDirectoryHub({
+      mainClass: 'ssr-homepage-hub',
+      ariaLabel: 'Latest Sarkari Result & Government Job Vacancies 2026',
+      heading: 'Digital Home: Latest Sarkari Result, Govt Jobs & Admit Cards 2026 (सरकारी रिजल्ट)',
+      subtitle: 'सत्यापित सरकारी नौकरी, एडमिट कार्ड, परीक्षा परिणाम व उत्तर कुंजी के नवीनतम अपडेट्स। सभी भर्तियों के लिए सीधे 100% आधिकारिक लिंक उपलब्ध हैं।',
+      topStateAlerts,
+      topAlerts,
+      topPosts,
+    });
 
     html = html.replace('<div id="root"></div>', `<div id="root">${visibleHub}</div>`);
     }
@@ -1720,57 +1782,21 @@ app.get(['/india/sarkari-jobs', '/job-alerts', '/live-alerts'], async (req, res,
     const desc = 'Sarkari Result 2026 & Latest Sarkari Job alerts. Find all Government Vacancies, Online Application Forms, Admit Cards, and Results for SSC, Railway, Banking, Police, UPSSSC, and All India Govt Jobs.';
     const imageUrl = 'https://www.digitalhomeblog.in/og-sarkari-banner-1200x675.webp';
 
-    const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
     // Helper to format clean slug for anchors
     const getAnchorSlug = (a) => a.slug || sanitizeJobSlug(a.title, a.boardName, a._id ? a._id.toString() : '');
 
-    // Visible, semantic internal linking matrix for Googlebot & candidates
-    const visibleHub = `
-  <main class="ssr-sarkari-directory" aria-label="Sarkari Result 2026 – Latest Sarkari Jobs & Government Vacancies" style="max-width: 1200px; margin: 0 auto; padding: 24px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-    <h1 style="font-size: 1.7rem; font-weight: 900; color: #0f172a; margin-bottom: 10px; line-height: 1.3;">Sarkari Result 2026 – Latest Sarkari Jobs & Government Vacancies</h1>
-    <p style="color: #475569; font-size: 0.98rem; line-height: 1.6; margin-bottom: 24px; max-width: 840px;">उत्तर प्रदेश, बिहार, मध्य प्रदेश, राजस्थान, झारखंड, ओडिशा व केंद्रीय विभागों (UPSC, SSC, रेलवे, बैंकिंग, पुलिस, डिफेंस व राज्य PSC) की नवीनतम भर्तियों की 100% आधिकारिक अधिसूचनाएं और सीधे आवेदन लिंक।</p>
-    
-    <!-- Top 10 Indian States Anchor Links for Googlebot & Aspirants -->
-    <section style="margin-bottom: 28px; padding: 18px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px;">
-      <h2 style="font-size: 1.1rem; font-weight: 800; color: #0f172a; margin-top: 0; margin-bottom: 10px;">🎯 राज्य अनुसार सरकारी नौकरियां (Top States Sarkari Jobs):</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #e0f2fe; color: #0369a1; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🇮🇳 All India (सभी राज्य)</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ उत्तर प्रदेश (UP Jobs) 185+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ बिहार (Bihar Jobs) 53+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ मध्य प्रदेश (MP Jobs) 64+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ राजस्थान (Rajasthan) 45+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ झारखंड (Jharkhand) 12+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ ओडिशा (Odisha) 26+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ दिल्ली (Delhi) 128+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ हरियाणा (Haryana) 28+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ महाराष्ट्र (Maharashtra) 68+</a>
-        <a href="/india/sarkari-jobs" style="padding: 6px 12px; background: #fef3c7; color: #b45309; border-radius: 20px; text-decoration: none; font-size: 0.8rem; font-weight: 700;">🏛️ पश्चिम बंगाल (WB) 34+</a>
-      </div>
-    </section>
-
-    <!-- Top State Live Vacancies Grid -->
-    ${stateAlerts.length > 0 ? `
-    <section style="margin-bottom: 30px;">
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 14px; border-bottom: 2px solid #f59e0b; padding-bottom: 6px;">⭐ प्रमुख राज्यों की नवीनतम भर्तियां (Featured State Vacancies 2026)</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 24px;">
-        ${stateAlerts.map(a => `<a href="/india/sarkari-jobs/${encodeURIComponent(getAnchorSlug(a))}" style="display: block; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; color: #0f172a; text-decoration: none;">
-          <span style="font-size: 0.75rem; font-weight: 800; color: #b45309; display: block; margin-bottom: 4px;">🏛️ ${escapeHtml(a.state || 'State')} • ${escapeHtml(a.category || 'Recruitment')}</span>
-          <strong style="font-size: 0.92rem; color: #1e293b; display: block; line-height: 1.4;">${escapeHtml(a.title)}</strong>
-        </a>`).join('\n        ')}
-      </div>
-    </section>` : ''}
-
-    <section>
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">🔥 सभी सक्रिय केंद्रीय व राज्य सरकारी नौकरियां (All India Live Vacancies 2026)</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px;">
-        ${topAlerts.map(a => `<a href="/india/sarkari-jobs/${encodeURIComponent(getAnchorSlug(a))}" style="display: block; padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; color: #0f172a; text-decoration: none;">
-          <span style="font-size: 0.75rem; font-weight: 700; color: #0284c7; display: block; margin-bottom: 4px;">${escapeHtml(a.state || 'All India')} • ${escapeHtml(a.category || 'Recruitment')}</span>
-          <strong style="font-size: 0.92rem; color: #1e293b; display: block; line-height: 1.4;">${escapeHtml(a.title)}</strong>
-        </a>`).join('\n        ')}
-      </div>
-    </section>
-  </main>`;
+    // Visible, semantic internal linking matrix for Googlebot & candidates (brand-aligned, zero yellow clash)
+    const visibleHub = buildSsrDirectoryHub({
+      mainClass: 'ssr-sarkari-directory',
+      ariaLabel: 'Sarkari Result 2026 – Latest Sarkari Jobs & Government Vacancies',
+      heading: 'Sarkari Result 2026 – Latest Sarkari Jobs & Government Vacancies',
+      subtitle: 'उत्तर प्रदेश, बिहार, मध्य प्रदेश, राजस्थान, झारखंड, ओडिशा व केंद्रीय विभागों (UPSC, SSC, रेलवे, बैंकिंग, पुलिस, डिफेंस व राज्य PSC) की नवीनतम भर्तियों की 100% आधिकारिक अधिसूचनाएं और सीधे आवेदन लिंक।',
+      topStateAlerts: stateAlerts,
+      topAlerts,
+      stateTitle: '⭐ प्रमुख राज्यों की नवीनतम भर्तियां (Featured State Vacancies 2026)',
+      allTitle: '🔥 सभी सक्रिय केंद्रीय व राज्य सरकारी नौकरियां (All India Live Vacancies 2026)',
+      getAlertHref: (a) => `/india/sarkari-jobs/${encodeURIComponent(getAnchorSlug(a))}`,
+    });
 
     const cleanPath = (req.path || '').toLowerCase();
     const breadcrumbTitle = cleanPath.includes('job-alerts') 

@@ -2272,9 +2272,26 @@ export default function PublicLiveAlertsPage() {
         </Box>
 
         {loading && alerts.length === 0 ? (
-          <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: { xs: '350px', md: '500px' }, py: 6, gap: 2 }}>
-            <CircularProgress size={44} />
-            <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 600 }}>नवीनतम सरकारी नौकरियां लोड हो रही हैं...</Typography>
+          <Box sx={{ maxWidth: '1200px', mx: 'auto', width: '100%', py: 2, minHeight: { xs: '350px', md: '500px' } }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2 }}>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((item) => (
+                <Box
+                  key={item}
+                  sx={{
+                    p: 2.2,
+                    bgcolor: '#FFFFFF',
+                    borderRadius: '14px',
+                    border: '1px solid #E2E8F0',
+                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                  }}
+                >
+                  <Box className="dh-shimmer" sx={{ width: '36%', height: 12, borderRadius: '6px', mb: 1.5 }} />
+                  <Box className="dh-shimmer" sx={{ width: '94%', height: 16, borderRadius: '6px', mb: 1 }} />
+                  <Box className="dh-shimmer" sx={{ width: '74%', height: 14, borderRadius: '6px', mb: 1.5 }} />
+                  <Box className="dh-shimmer" sx={{ width: '48%', height: 11, borderRadius: '6px' }} />
+                </Box>
+              ))}
+            </Box>
           </Box>
         ) : error && alerts.length === 0 ? (
           <Paper elevation={0} sx={{ p: 4, textAlign: 'center', borderRadius: '16px', border: '1.5px dashed #FCA5A5', bgcolor: '#FEF2F2', my: 3, maxWidth: '600px', mx: 'auto' }}>

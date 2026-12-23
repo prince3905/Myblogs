@@ -1187,11 +1187,23 @@ export default function GlobalGovJobsPage() {
 
           {/* Feedback & Loading states */}
           {loading && (
-            <Box sx={{ textAlign: 'center', py: 8 }}>
-              <CircularProgress sx={{ color: '#38BDF8', mb: 2 }} />
-              <Typography sx={{ color: '#94A3B8', fontWeight: 600 }}>
-                Loading verified global government vacancies & official gazettes...
-              </Typography>
+            <Box sx={{ py: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 2.2 }}>
+              {[1, 2, 3, 4, 5, 6].map((item) => (
+                <Box
+                  key={item}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: '16px',
+                    bgcolor: 'rgba(15, 23, 42, 0.72)',
+                    border: '1px solid rgba(51, 65, 85, 0.65)',
+                  }}
+                >
+                  <Box className="dh-shimmer-dark" sx={{ width: '42%', height: 13, borderRadius: '6px', mb: 1.5 }} />
+                  <Box className="dh-shimmer-dark" sx={{ width: '92%', height: 18, borderRadius: '6px', mb: 1 }} />
+                  <Box className="dh-shimmer-dark" sx={{ width: '76%', height: 15, borderRadius: '6px', mb: 2 }} />
+                  <Box className="dh-shimmer-dark" sx={{ width: '54%', height: 12, borderRadius: '6px' }} />
+                </Box>
+              ))}
             </Box>
           )}
 
