@@ -20,6 +20,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ReplayIcon from '@mui/icons-material/Replay';
 import ArticleIcon from '@mui/icons-material/Article';
 import Layout from '../../blog/components/Layout';
+import AdSlot from '../../../components/AdSlot';
 
 export default function DailyQuizPage() {
   const { date } = useParams();
@@ -409,6 +410,8 @@ export default function DailyQuizPage() {
             </Box>
           </Box>
         )}
+
+        <AdSlot format="afterpost" style={{ my: 4 }} />
       </Container>
     </Box>
   </Layout>

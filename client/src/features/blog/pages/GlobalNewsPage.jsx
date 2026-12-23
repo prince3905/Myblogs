@@ -16,6 +16,7 @@ import TelegramIcon from '@mui/icons-material/Telegram';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import Layout from '../components/Layout';
 import Seo from '../components/Seo';
+import AdSlot from '../../../components/AdSlot';
 
 const NEWS_TOPIC_PILLS = [
   { id: 'all', label: '🌐 All World News' },
@@ -248,6 +249,10 @@ export default function GlobalNewsPage() {
                 </Grid>
               ))}
             </Grid>
+          )}
+
+          {!loading && filteredItems.length > 0 && (
+            <AdSlot format="incontent" style={{ my: 4 }} />
           )}
 
           {/* Article Detail Modal */}

@@ -23,6 +23,7 @@ import WorkIcon from '@mui/icons-material/Work';
 import Layout from '../../blog/components/Layout';
 import Seo from '../../blog/components/Seo';
 import PostCard from '../../blog/components/PostCard';
+import AdSlot from '../../../components/AdSlot';
 
 function TabPanel({ children, value, index }) {
   return value === index && <Box sx={{ py: 3 }}>{children}</Box>;
@@ -287,8 +288,12 @@ export default function ToolsPage() {
             )}
           </Paper>
 
+          <AdSlot format="incontent" style={{ my: 4 }} />
+
           <NewJobs />
           <TopPosts />
+
+          <AdSlot format="afterpost" style={{ my: 4 }} />
         </Container>
       </Box>
     </Layout>

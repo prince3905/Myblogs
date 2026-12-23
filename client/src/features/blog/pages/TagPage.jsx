@@ -4,6 +4,7 @@ import { Container, Typography, Box, Chip, CircularProgress, Alert, Button, Form
 import Layout from '../components/Layout';
 import PostCard from '../components/PostCard';
 import Seo from '../components/Seo';
+import AdSlot from '../../../components/AdSlot';
 import { usePosts } from '../../../hooks/usePosts';
 
 export default function TagPage() {
@@ -124,6 +125,8 @@ export default function TagPage() {
                 />
               </Box>
             )}
+
+            <AdSlot format="afterpost" style={{ my: 4 }} />
           </>
         )}
       </Box>
