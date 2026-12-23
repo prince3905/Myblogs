@@ -415,8 +415,17 @@ export default function BlogListPage() {
           {/* Left: Posts */}
           <Box sx={{ minWidth: 0 }}>
             {postsLoading ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-                <CircularProgress size={48} />
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: '20px' }}>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <Box key={n} sx={{ bgcolor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', overflow: 'hidden' }}>
+                    <Box className="dh-shimmer" sx={{ width: '100%', height: 150 }} />
+                    <Box sx={{ p: 2 }}>
+                      <Box className="dh-shimmer" sx={{ width: '38%', height: 12, borderRadius: '6px', mb: 1.2 }} />
+                      <Box className="dh-shimmer" sx={{ width: '92%', height: 17, borderRadius: '6px', mb: 0.9 }} />
+                      <Box className="dh-shimmer" sx={{ width: '72%', height: 14, borderRadius: '6px' }} />
+                    </Box>
+                  </Box>
+                ))}
               </Box>
             ) : postsError ? (
               <Alert severity="error" sx={{ mb: 2 }}>{postsError}</Alert>

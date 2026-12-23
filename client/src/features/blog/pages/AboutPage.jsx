@@ -32,19 +32,19 @@ const offerings = [
     icon: <BuildIcon color="success" sx={{ fontSize: 40 }} />
   },
   {
-    title: 'All Insights Blog & Public Information',
-    desc: 'We publish highly useful, research-backed public information articles in English & Hinglish across diverse categories like Technology, AI updates, Personal Finance, Careers, and Health & Wellness to help readers make smart decisions.',
+    title: 'Global News & World Affairs',
+    desc: 'Verified international policy, multilateral announcements, and global career intelligence updates curated from trusted public sources and presented cleanly in your language.',
     icon: <ArticleIcon color="warning" sx={{ fontSize: 40 }} />
   }
 ];
 
 const categories = [
-  { title: 'Technology & AI', desc: 'Artificial Intelligence, quantum computing, smart gadgets aur digital age ki future technologies ke bare me detailed articles.' },
-  { title: 'Tech Tutorials', desc: 'Programming, web development, coding guide, software, aur dynamic digital tools ke usage tutorials step-by-step.' },
-  { title: 'Career & Growth', desc: 'Remote jobs, online money-making methods, freelancing strategies aur corporate career growth hacks.' },
-  { title: 'Personal Finance', desc: 'Investment plans, safe budgeting ideas, financial calculations aur future security tips simple Hinglish me.' },
-  { title: 'Health & Wellness', desc: 'Medical insights, balanced diets, workouts, aur digital life me health maintain karne ke verified guidelines.' },
-  { title: 'Reviews & Analysis', desc: 'Modern electronic products, web applications, softwares aur online courses ke realistic aur neutral reviews.' }
+  { title: 'India Sarkari Jobs', desc: 'UPSC, SSC, Railways, Banking, Police, Defence, aur sabhi Indian State PSC ki 100% official recruitment circulars aur direct apply links.' },
+  { title: 'Global Government Jobs (195 Countries)', desc: 'UN, WHO, World Bank, Gulf, Europe, USA, UK, Canada, aur duniya bhar ki official federal public-sector vacancies ek jagah par.' },
+  { title: 'Admit Cards, Results & Answer Keys', desc: 'Exam dates, hall tickets, official answer keys, aur merit list results ka timely update bina kisi misleading redirect ke.' },
+  { title: 'Current Affairs & Daily Quiz', desc: 'Competitive exams ke liye rozana concise national & international current affairs briefs aur practice quizzes.' },
+  { title: 'Global News & Policy', desc: 'World affairs, international policy changes, aur diplomatic developments ke factual aur easy-to-read summaries.' },
+  { title: 'Student Form Utilities', desc: 'Online govt form fill karne ke liye 100% free passport photo resizer, signature compressor, aur age calculator tools.' }
 ];
 
 export default function AboutPage() {
@@ -106,10 +106,10 @@ export default function AboutPage() {
   return (
     <Layout>
       <Seo 
-        title="About Us - Government Job Vacancies, Tech Guides & Kids Games" 
-        description="Learn about Digital Home, your trusted universal information partner. We offer verified Government Job Alerts, free resizer tools, and interactive kids games." 
+        title="About Us - Global Government Jobs, Sarkari Alerts & World News" 
+        description="Learn about Digital Home, your trusted Global Government Jobs and India Sarkari Result intelligence portal with verified official circulars, world news, and free student tools." 
         jsonLd={jsonLd}
-        keywords="About Digital Home, Government Job Vacancy & Result 2026, Free Photo Resizer, Kids Brain Booster Games, All Insights Blog, Technology Guides"
+        keywords="About Digital Home, Global Government Jobs, Sarkari Result 2026, Official Gazette Verification, Free Photo Resizer, World Affairs News"
       />
 
       <Box sx={{ pt: { xs: 4, md: 8 }, pb: { xs: 8, md: 10 } }}>

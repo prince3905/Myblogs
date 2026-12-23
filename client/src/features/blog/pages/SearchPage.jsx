@@ -332,11 +332,15 @@ export default function SearchPage() {
 
         {/* Search Results State */}
         {loading ? (
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 8 }}>
-            <CircularProgress size={44} sx={{ color: '#2563EB', mb: 2 }} />
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-              खोज रहे हैं सक्रिय सरकारी नौकरियां व अंतर्राष्ट्रीय पद...
-            </Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: 2, py: 2 }}>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Box key={n} sx={{ p: 2.2, bgcolor: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                <Box className="dh-shimmer" sx={{ width: '36%', height: 12, borderRadius: '6px', mb: 1.3 }} />
+                <Box className="dh-shimmer" sx={{ width: '94%', height: 16, borderRadius: '6px', mb: 0.9 }} />
+                <Box className="dh-shimmer" sx={{ width: '74%', height: 14, borderRadius: '6px', mb: 1.4 }} />
+                <Box className="dh-shimmer" sx={{ width: '48%', height: 11, borderRadius: '6px' }} />
+              </Box>
+            ))}
           </Box>
         ) : qParam.trim() ? (
           <>

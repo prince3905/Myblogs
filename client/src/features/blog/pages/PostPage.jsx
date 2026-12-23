@@ -260,7 +260,23 @@ export default function PostPage() {
   }, [post]);
 
   if (loading) {
-    return <Layout><Container sx={{ py: 8, textAlign: 'center' }}><CircularProgress size={60} /></Container></Layout>;
+    return (
+      <Layout>
+        <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+          <Box className="dh-shimmer" sx={{ width: '28%', height: 22, borderRadius: '999px', mb: 2 }} />
+          <Box className="dh-shimmer" sx={{ width: '92%', height: 34, borderRadius: '8px', mb: 1.2 }} />
+          <Box className="dh-shimmer" sx={{ width: '68%', height: 30, borderRadius: '8px', mb: 3 }} />
+          <Box className="dh-shimmer" sx={{ width: '100%', height: { xs: 200, sm: 320 }, borderRadius: '16px', mb: 3.5 }} />
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.4 }}>
+            <Box className="dh-shimmer" sx={{ width: '100%', height: 15, borderRadius: '6px' }} />
+            <Box className="dh-shimmer" sx={{ width: '96%', height: 15, borderRadius: '6px' }} />
+            <Box className="dh-shimmer" sx={{ width: '88%', height: 15, borderRadius: '6px' }} />
+            <Box className="dh-shimmer" sx={{ width: '93%', height: 15, borderRadius: '6px' }} />
+            <Box className="dh-shimmer" sx={{ width: '72%', height: 15, borderRadius: '6px' }} />
+          </Box>
+        </Container>
+      </Layout>
+    );
   }
 
   if (error || !post) {

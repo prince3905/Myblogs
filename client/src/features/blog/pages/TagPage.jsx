@@ -72,7 +72,18 @@ export default function TagPage() {
         </Paper>
 
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' }, gap: '24px', mb: 4 }}>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Box key={n} sx={{ bgcolor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', overflow: 'hidden' }}>
+                <Box className="dh-shimmer" sx={{ width: '100%', height: 160 }} />
+                <Box sx={{ p: 2 }}>
+                  <Box className="dh-shimmer" sx={{ width: '36%', height: 12, borderRadius: '6px', mb: 1.2 }} />
+                  <Box className="dh-shimmer" sx={{ width: '90%', height: 17, borderRadius: '6px', mb: 0.9 }} />
+                  <Box className="dh-shimmer" sx={{ width: '68%', height: 14, borderRadius: '6px' }} />
+                </Box>
+              </Box>
+            ))}
+          </Box>
         ) : error ? (
           <Alert severity="error" sx={{ maxWidth: 400, mx: 'auto' }}>{error}</Alert>
         ) : posts.length === 0 ? (
