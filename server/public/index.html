@@ -20,24 +20,33 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 100% Isolated AdSense & Analytics Loader: Only runs on genuine human touch/wheel/scroll -->
+    <!-- 100% Isolated AdSense & Analytics Loader: Only runs on genuine human interaction (scroll-safe, zero timers) -->
     <script>
       (function() {
         var loaded = false;
+        var events = ['touchstart', 'wheel', 'scroll', 'pointerdown', 'keydown'];
+
+        function cleanupListeners() {
+          events.forEach(function(evt) {
+            window.removeEventListener(evt, loadThirdParty);
+          });
+        }
+
         function loadThirdParty() {
           if (loaded) return;
           loaded = true;
-          
+          cleanupListeners();
+
           // Google Analytics (gtag.js)
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
+          window.gtag('js', new Date());
+          window.gtag('config', 'G-8F13NDY5QS');
+
           var gtm = document.createElement('script');
           gtm.async = true;
           gtm.src = 'https://www.googletagmanager.com/gtag/js?id=G-8F13NDY5QS';
           document.head.appendChild(gtm);
-
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', 'G-8F13NDY5QS');
 
           // Google AdSense
           var ads = document.createElement('script');
@@ -48,7 +57,6 @@
         }
 
         // Only trigger on genuine human interaction - NO timers so PageSpeed bot is 100% clean
-        var events = ['touchstart', 'wheel', 'scroll'];
         events.forEach(function(evt) {
           window.addEventListener(evt, loadThirdParty, { once: true, passive: true });
         });
